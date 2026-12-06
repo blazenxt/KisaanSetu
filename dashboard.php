@@ -708,4 +708,51 @@ require __DIR__ . '/includes/header.php';
   </div>
 </section>
 
+<!-- Dashboard Bottom Navigation -->
+<nav class="dash-bottom-nav" aria-label="Dashboard Navigation">
+  <a class="dash-bnav-item <?php echo $tab === 'orders' ? 'active' : ''; ?>" href="dashboard.php?tab=orders">
+    <?php if (count($orders) > 0): ?><span class="dash-bnav-badge"><?php echo count($orders); ?></span><?php endif; ?>
+    <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+    <span>Orders</span>
+  </a>
+
+  <?php if (in_array($user['role'], ['farmer', 'admin'], true)): ?>
+    <a class="dash-bnav-item <?php echo $tab === 'sell' ? 'active' : ''; ?>" href="dashboard.php?tab=sell">
+      <span class="dash-bnav-badge"><?php echo count($myProducts); ?></span>
+      <svg viewBox="0 0 24 24"><path d="M12 20v-9"/><path d="M12 11c0-4-3.5-7-8-7 0 4.5 3 8 8 7Z"/><path d="M12 14c0-4 3.5-7 8-7 0 4.5-3 8-8 7Z"/></svg>
+      <span>Crop Lots</span>
+    </a>
+  <?php else: ?>
+    <a class="dash-bnav-item" href="marketplace.php">
+      <svg viewBox="0 0 24 24"><path d="M3 9l1-4h16l1 4"/><path d="M4 9v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M9 21V13h6v8"/></svg>
+      <span>Market</span>
+    </a>
+  <?php endif; ?>
+
+  <a class="dash-bnav-item" href="ai-price.php">
+    <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 4 3 5-6"/></svg>
+    <span>Bhav Desk</span>
+  </a>
+
+  <a class="dash-bnav-item <?php echo $tab === 'profile' ? 'active' : ''; ?>" href="dashboard.php?tab=profile">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+    <span>Profile</span>
+  </a>
+
+  <?php if ($user['role'] === 'admin'): ?>
+    <a class="dash-bnav-item <?php echo $tab === 'admin' ? 'active' : ''; ?>" href="dashboard.php?tab=admin">
+      <span class="dash-bnav-badge"><?php echo count($adminUsers); ?></span>
+      <svg viewBox="0 0 24 24"><path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
+      <span>KYC</span>
+    </a>
+  <?php else: ?>
+    <a class="dash-bnav-item" href="compare.php">
+      <svg viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+      <span>Compare</span>
+    </a>
+  <?php endif; ?>
+</nav>
+
+<script>document.body.classList.add('dash-page-pad');</script>
+
 <?php require __DIR__ . '/includes/footer.php'; ?>
