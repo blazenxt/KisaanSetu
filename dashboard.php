@@ -5,11 +5,23 @@ $pdo = get_db();
 $user = require_login($pdo);
 
 $tab = trim((string)($_GET['tab'] ?? 'orders'));
+$allowedTabs = ['orders', 'profile'];
+if (in_array($user['role'], ['farmer', 'admin'], true)) {
+    $allowedTabs[] = 'sell';
+}
+if ($user['role'] === 'admin') {
+    $allowedTabs[] = 'admin';
+}
+if (!in_array($tab, $allowedTabs, true)) {
+    $tab = 'orders';
+}
+
 $statusFilter = trim((string)($_GET['status'] ?? ''));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $op = (string)($_POST['op'] ?? '');
+    $returnTab = trim((string)($_POST['return_tab'] ?? ''));
 
     if ($op === 'add_product' && in_array($user['role'], ['farmer', 'admin'], true)) {
         $cropName = trim((string)($_POST['crop_name'] ?? ''));
@@ -67,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $productId = (int)($_POST['product_id'] ?? 0);
         $newPrice = (float)($_POST['price_per_kg'] ?? 0);
         $newQty = (float)($_POST['quantity_kg'] ?? -1);
-        $stmt = $pdo->prepare('SELECT farmer_id FROM products WHERE id = ?');
+        $stmt = $pdo->prepare('SELECT farmer_id, status FROM products WHERE id = ?');
         $stmt->execute([$productId]);
         $row = $stmt->fetch();
         if (!$row || ($user['role'] !== 'admin' && (int)$row['farmer_id'] !== $user['id'])) {
@@ -75,12 +87,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($newPrice <= 0 || $newQty < 0) {
             set_flash('error', 'Price must be positive and quantity cannot be negative.');
         } else {
-            $newStatus = $newQty > 0 ? 'active' : 'sold_out';
+            $newStatus = $newQty > 0 ? ($row['status'] === 'paused' ? 'paused' : 'active') : 'sold_out';
             $pdo->prepare('UPDATE products SET price_per_kg = ?, quantity_kg = ?, status = ? WHERE id = ?')
                 ->execute([$newPrice, $newQty, $newStatus, $productId]);
             set_flash('success', 'Listing price and stock updated.');
         }
-        redirect('dashboard.php?tab=sell');
+        redirect('dashboard.php?tab=' . ($returnTab === 'admin' && $user['role'] === 'admin' ? 'admin' : 'sell'));
+    }
+
+    if ($op === 'toggle_product_status' && in_array($user['role'], ['farmer', 'admin'], true)) {
+        $productId = (int)($_POST['product_id'] ?? 0);
+        $stmt = $pdo->prepare('SELECT farmer_id, quantity_kg, status FROM products WHERE id = ?');
+        $stmt->execute([$productId]);
+        $row = $stmt->fetch();
+        if ($row && ($user['role'] === 'admin' || (int)$row['farmer_id'] === $user['id'])) {
+            if ($row['status'] === 'paused') {
+                $nextStatus = ((float)$row['quantity_kg'] > 0) ? 'active' : 'sold_out';
+                set_flash('success', 'Crop listing resumed.');
+            } else {
+                $nextStatus = 'paused';
+                set_flash('success', 'Crop listing paused from buyer view.');
+            }
+            $pdo->prepare('UPDATE products SET status = ? WHERE id = ?')->execute([$nextStatus, $productId]);
+        } else {
+            set_flash('error', 'You cannot modify that listing.');
+        }
+        redirect('dashboard.php?tab=' . ($returnTab === 'admin' && $user['role'] === 'admin' ? 'admin' : 'sell'));
     }
 
     if ($op === 'delete_product' && in_array($user['role'], ['farmer', 'admin'], true)) {
@@ -94,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             set_flash('error', 'You cannot remove that listing.');
         }
-        redirect('dashboard.php?tab=sell');
+        redirect('dashboard.php?tab=' . ($returnTab === 'admin' && $user['role'] === 'admin' ? 'admin' : 'sell'));
     }
 
     if ($op === 'update_order_status') {
@@ -231,27 +263,55 @@ if (in_array($user['role'], ['farmer', 'admin'], true)) {
 }
 
 $adminUsers = [];
-$adminGmv = 0;
+$adminGmv = 0.0;
+$verifiedCount = 0;
+$farmerCount = 0;
+$buyerCount = 0;
 if ($user['role'] === 'admin') {
     $adminUsers = $pdo->query('SELECT * FROM users ORDER BY id DESC')->fetchAll();
     $adminGmv = (float)$pdo->query("SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status != 'Cancelled'")->fetchColumn();
+    foreach ($adminUsers as $au) {
+        if ((int)$au['is_verified'] === 1) {
+            $verifiedCount++;
+        }
+        if ($au['role'] === 'farmer') {
+            $farmerCount++;
+        } elseif ($au['role'] === 'buyer') {
+            $buyerCount++;
+        }
+    }
 }
 
-// Compute Role KPIs
+// Compute Role KPIs & Status Counts
+$statusCounts = [
+    '' => count($orders),
+    'Pending' => 0,
+    'Accepted' => 0,
+    'In Transit' => 0,
+    'Completed' => 0,
+    'Cancelled' => 0,
+];
 $activeOrdersCount = 0;
 $completedOrdersCount = 0;
 $totalSpendOrRev = 0.0;
 $totalBuyerSaved = 0.0;
 $totalStockKg = 0.0;
+$activeLotsCount = 0;
+$lowStockCount = 0;
+$inventoryValue = 0.0;
 
 foreach ($orders as $ord) {
-    if (in_array($ord['status'], ['Pending', 'Accepted', 'In Transit'], true)) {
+    $st = $ord['status'];
+    if (isset($statusCounts[$st])) {
+        $statusCounts[$st]++;
+    }
+    if (in_array($st, ['Pending', 'Accepted', 'In Transit'], true)) {
         $activeOrdersCount++;
     }
-    if ($ord['status'] === 'Completed') {
+    if ($st === 'Completed') {
         $completedOrdersCount++;
     }
-    if ($ord['status'] !== 'Cancelled') {
+    if ($st !== 'Cancelled') {
         $totalSpendOrRev += (float)$ord['total_amount'];
         $savedUnit = max(0, (float)$ord['retail_avg_per_kg'] - (float)$ord['unit_price']);
         $totalBuyerSaved += $savedUnit * (float)$ord['quantity_kg'];
@@ -259,8 +319,52 @@ foreach ($orders as $ord) {
 }
 foreach ($myProducts as $mp) {
     if ($mp['status'] === 'active') {
+        $activeLotsCount++;
         $totalStockKg += (float)$mp['quantity_kg'];
+        $inventoryValue += (float)$mp['quantity_kg'] * (float)$mp['price_per_kg'];
+        if ((float)$mp['quantity_kg'] < 50) {
+            $lowStockCount++;
+        }
     }
+}
+
+// Role Insight Data
+$buyerQuickLots = [];
+$farmerBenchmarks = [];
+$adminTopCrops = [];
+
+if ($user['role'] === 'buyer') {
+    $buyerQuickLots = $pdo->query("
+        SELECT p.id, p.crop_name, p.price_per_kg, p.quantity_kg, p.grade, p.image_url, p.category,
+               u.full_name AS farmer_name,
+               COALESCE(mb.retail_avg_per_kg, p.price_per_kg * 1.25) AS retail_avg_per_kg
+        FROM products p
+        JOIN users u ON u.id = p.farmer_id
+        LEFT JOIN market_benchmarks mb ON LOWER(mb.crop_name) = LOWER(p.crop_name)
+        WHERE p.status = 'active' AND p.quantity_kg > 0
+        ORDER BY p.is_organic DESC, p.id DESC
+        LIMIT 3
+    ")->fetchAll();
+} elseif ($user['role'] === 'farmer') {
+    $farmerBenchmarks = $pdo->query("
+        SELECT crop_name, msp_per_kg, mandi_avg_per_kg, retail_avg_per_kg
+        FROM market_benchmarks
+        ORDER BY id ASC
+        LIMIT 3
+    ")->fetchAll();
+} else {
+    $adminTopCrops = $pdo->query("
+        SELECT p.crop_name,
+               SUM(o.quantity_kg) AS total_kg,
+               SUM(o.total_amount) AS total_val,
+               COUNT(o.id) AS order_cnt
+        FROM orders o
+        JOIN products p ON p.id = o.product_id
+        WHERE o.status != 'Cancelled'
+        GROUP BY p.crop_name
+        ORDER BY total_kg DESC
+        LIMIT 4
+    ")->fetchAll();
 }
 
 $filteredOrders = $orders;
@@ -280,11 +384,33 @@ $activeNav = 'dashboard';
 require __DIR__ . '/includes/header.php';
 ?>
 
-<section class="page-banner">
-  <div class="container">
-    <div class="breadcrumb"><a href="index.php">Home</a> / <?php echo e($roleLabel); ?></div>
-    <h1>Welcome, <?php echo e($user['full_name']); ?></h1>
-    <p><?php echo e($roleLabel); ?> · <?php echo e(format_location((string)$user['region'], (string)($user['district'] ?? ''))); ?></p>
+<section class="page-banner dash-banner">
+  <div class="container dash-banner-row">
+    <div>
+      <div class="breadcrumb"><a href="index.php">Home</a> / <?php echo e($roleLabel); ?></div>
+      <h1>Welcome, <?php echo e($user['full_name']); ?></h1>
+      <div class="dash-banner-meta">
+        <span><?php echo e($roleLabel); ?> · <?php echo e(format_location((string)$user['region'], (string)($user['district'] ?? ''))); ?></span>
+        <?php if ($user['is_verified']): ?>
+          <span class="dash-kyc-badge verified">Verified KYC</span>
+        <?php else: ?>
+          <span class="dash-kyc-badge pending">KYC Pending</span>
+        <?php endif; ?>
+      </div>
+    </div>
+
+    <div class="dash-banner-actions">
+      <?php if ($user['role'] === 'buyer'): ?>
+        <a href="marketplace.php" class="btn btn-gold btn-sm">+ Browse Fresh Lots</a>
+        <a href="ai-price.php" class="btn btn-banner-ghost btn-sm">Bihta Bhav Desk</a>
+      <?php elseif ($user['role'] === 'farmer'): ?>
+        <a href="dashboard.php?tab=sell" class="btn btn-gold btn-sm">+ Publish New Harvest</a>
+        <a href="ai-price.php" class="btn btn-banner-ghost btn-sm">Check Today's Bhav</a>
+      <?php else: ?>
+        <a href="dashboard.php?tab=admin" class="btn btn-gold btn-sm">KYC Queue (<?php echo max(0, count($adminUsers) - $verifiedCount); ?> pending)</a>
+        <a href="marketplace.php" class="btn btn-banner-ghost btn-sm">View Marketplace</a>
+      <?php endif; ?>
+    </div>
   </div>
 </section>
 
@@ -294,16 +420,19 @@ require __DIR__ . '/includes/header.php';
     <aside class="dash-rail">
       <div class="dash-profile-box">
         <div class="avatar"><?php echo e(utf8_initials((string)$user['full_name'])); ?></div>
-        <div>
-          <strong style="display:block;color:var(--emerald-900);"><?php echo e($user['full_name']); ?></strong>
+        <div style="min-width:0;">
+          <strong style="display:block;color:var(--emerald-900);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?php echo e($user['full_name']); ?></strong>
           <div style="font-size:0.78rem;color:var(--ink-600);">
             <?php echo e(ucfirst($user['role'])); ?>
             <?php if ($user['is_verified']): ?> · <span style="color:#166534;font-weight:700;">Verified</span><?php endif; ?>
           </div>
+          <?php if (!empty($user['farm_name'])): ?>
+            <div style="font-size:0.74rem;color:var(--ink-400);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?php echo e($user['farm_name']); ?></div>
+          <?php endif; ?>
         </div>
       </div>
 
-      <nav class="dash-nav">
+      <nav class="dash-nav" aria-label="Workspace Sections">
         <a class="dash-nav-item <?php echo $tab === 'orders' ? 'active' : ''; ?>" href="dashboard.php?tab=orders">
           <span><?php echo $user['role'] === 'farmer' ? 'Incoming Orders' : 'My Orders'; ?></span>
           <span class="dash-count"><?php echo count($orders); ?></span>
@@ -337,17 +466,29 @@ require __DIR__ . '/includes/header.php';
           </a>
         <?php endif; ?>
       </nav>
+
+      <div class="dash-rail-meta">
+        <div><span>Pilot Zone</span><strong>Bihta, Bihar</strong></div>
+        <div><span>Platform Fee</span><strong>0% Direct</strong></div>
+        <?php if ($user['role'] === 'farmer' && !empty($user['farm_size'])): ?>
+          <div><span>Farm Size</span><strong><?php echo e($user['farm_size']); ?></strong></div>
+        <?php elseif ($user['role'] === 'admin'): ?>
+          <div><span>Verified KYC</span><strong><?php echo $verifiedCount; ?> / <?php echo count($adminUsers); ?></strong></div>
+        <?php else: ?>
+          <div><span>Delivered</span><strong><?php echo $completedOrdersCount . ' ' . ($completedOrdersCount === 1 ? 'order' : 'orders'); ?></strong></div>
+        <?php endif; ?>
+      </div>
     </aside>
 
     <!-- Main Workspace Area -->
-    <div>
+    <div style="min-width:0;">
       <!-- Role-Specific KPI Summary Cards -->
       <?php if ($user['role'] === 'buyer'): ?>
         <div class="dash-kpis">
           <div class="dash-kpi">
             <small>Active Orders</small>
             <strong><?php echo $activeOrdersCount; ?></strong>
-            <span>Pending or in transit</span>
+            <span><?php echo $statusCounts['Pending']; ?> pending · <?php echo $statusCounts['In Transit']; ?> in transit</span>
           </div>
           <div class="dash-kpi">
             <small>Completed</small>
@@ -370,7 +511,7 @@ require __DIR__ . '/includes/header.php';
           <div class="dash-kpi gold">
             <small>Orders to Fulfill</small>
             <strong><?php echo $activeOrdersCount; ?></strong>
-            <span>Awaiting dispatch/delivery</span>
+            <span><?php echo $statusCounts['Pending']; ?> need approval</span>
           </div>
           <div class="dash-kpi">
             <small>Direct Order Value</small>
@@ -379,13 +520,13 @@ require __DIR__ . '/includes/header.php';
           </div>
           <div class="dash-kpi">
             <small>Active Crop Lots</small>
-            <strong><?php echo count($myProducts); ?></strong>
-            <span>Listed on marketplace</span>
+            <strong><?php echo $activeLotsCount; ?></strong>
+            <span><?php echo $lowStockCount > 0 ? ($lowStockCount . ' low stock (&lt;50 kg)') : 'Healthy stock levels'; ?></span>
           </div>
           <div class="dash-kpi">
             <small>Ready Harvest Stock</small>
             <strong><?php echo number_format($totalStockKg, 0); ?> kg</strong>
-            <span><?php echo number_format($totalStockKg / 100, 1); ?> Quintals available</span>
+            <span>≈ ₹<?php echo number_format($inventoryValue, 0); ?> stock value</span>
           </div>
         </div>
       <?php else: ?>
@@ -393,34 +534,154 @@ require __DIR__ . '/includes/header.php';
           <div class="dash-kpi">
             <small>Pilot Users</small>
             <strong><?php echo count($adminUsers); ?></strong>
-            <span>Registered accounts</span>
+            <span><?php echo $farmerCount; ?> farmers · <?php echo $buyerCount; ?> buyers</span>
           </div>
           <div class="dash-kpi">
             <small>Active Lots</small>
-            <strong><?php echo count($myProducts); ?></strong>
-            <span><?php echo number_format($totalStockKg, 0); ?> kg total stock</span>
+            <strong><?php echo $activeLotsCount; ?> / <?php echo count($myProducts); ?></strong>
+            <span><?php echo number_format($totalStockKg, 0); ?> kg available</span>
           </div>
           <div class="dash-kpi">
-            <small>Total Orders</small>
+            <small>Order Pipeline</small>
             <strong><?php echo count($orders); ?></strong>
-            <span><?php echo $activeOrdersCount; ?> active in pipeline</span>
+            <span><?php echo $statusCounts['Pending']; ?> pending · <?php echo $completedOrdersCount; ?> done</span>
           </div>
           <div class="dash-kpi gold">
             <small>Platform Volume</small>
             <strong>₹<?php echo number_format($adminGmv, 0); ?></strong>
-            <span>Excluding cancelled</span>
+            <span><?php echo $verifiedCount; ?> / <?php echo count($adminUsers); ?> KYC verified</span>
           </div>
         </div>
       <?php endif; ?>
 
       <?php if ($tab === 'orders'): ?>
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
-          <h2 style="margin:0;color:var(--emerald-900);font-size:1.3rem;">
-            <?php echo $user['role'] === 'farmer' ? 'Incoming Orders &amp; Dispatch' : 'Order Tracking'; ?>
-          </h2>
+        <!-- Contextual Insights & Quick Actions Strip -->
+        <div class="dash-insights-grid">
+          <div class="dash-insight-card">
+            <div class="dash-insight-head">
+              <h3>Fulfillment Pipeline</h3>
+              <span class="dash-mini-tag"><?php echo count($orders); ?> total</span>
+            </div>
+            <?php
+              $pipeTotal = max(1, count($orders) - $statusCounts['Cancelled']);
+              $pPct = round(($statusCounts['Pending'] / $pipeTotal) * 100, 1);
+              $aPct = round(($statusCounts['Accepted'] / $pipeTotal) * 100, 1);
+              $tPct = round(($statusCounts['In Transit'] / $pipeTotal) * 100, 1);
+              $cPct = round(($statusCounts['Completed'] / $pipeTotal) * 100, 1);
+            ?>
+            <div class="dash-pipe-bar" aria-label="Order status distribution">
+              <?php if ($pPct > 0): ?><span class="pipe-seg pending" style="width:<?php echo $pPct; ?>%;" title="Pending: <?php echo $statusCounts['Pending']; ?>"></span><?php endif; ?>
+              <?php if ($aPct > 0): ?><span class="pipe-seg accepted" style="width:<?php echo $aPct; ?>%;" title="Accepted: <?php echo $statusCounts['Accepted']; ?>"></span><?php endif; ?>
+              <?php if ($tPct > 0): ?><span class="pipe-seg transit" style="width:<?php echo $tPct; ?>%;" title="In Transit: <?php echo $statusCounts['In Transit']; ?>"></span><?php endif; ?>
+              <?php if ($cPct > 0): ?><span class="pipe-seg completed" style="width:<?php echo $cPct; ?>%;" title="Completed: <?php echo $statusCounts['Completed']; ?>"></span><?php endif; ?>
+            </div>
+            <div class="dash-pipe-legend">
+              <span><i class="dot pending"></i>Pending: <strong><?php echo $statusCounts['Pending']; ?></strong></span>
+              <span><i class="dot accepted"></i>Accepted: <strong><?php echo $statusCounts['Accepted']; ?></strong></span>
+              <span><i class="dot transit"></i>Transit: <strong><?php echo $statusCounts['In Transit']; ?></strong></span>
+              <span><i class="dot completed"></i>Delivered: <strong><?php echo $statusCounts['Completed']; ?></strong></span>
+            </div>
+            <?php if ($user['role'] === 'farmer' && $statusCounts['Pending'] > 0): ?>
+              <div class="dash-action-banner">
+                <span><strong><?php echo $statusCounts['Pending']; ?> incoming order(s)</strong> waiting for your acceptance.</span>
+                <a href="dashboard.php?tab=orders&status=Pending" class="btn btn-primary btn-sm">Review Pending</a>
+              </div>
+            <?php elseif ($user['role'] === 'admin' && (count($adminUsers) - $verifiedCount) > 0): ?>
+              <div class="dash-action-banner">
+                <span><strong><?php echo count($adminUsers) - $verifiedCount; ?> user account(s)</strong> awaiting KYC verification.</span>
+                <a href="dashboard.php?tab=admin" class="btn btn-primary btn-sm">Open KYC</a>
+              </div>
+            <?php endif; ?>
+          </div>
+
+          <div class="dash-insight-card">
+            <?php if ($user['role'] === 'buyer'): ?>
+              <div class="dash-insight-head">
+                <h3>Fresh Bihta Lots For You</h3>
+                <a href="marketplace.php" class="dash-link-all">All crops &rarr;</a>
+              </div>
+              <div class="dash-mini-list">
+                <?php foreach ($buyerQuickLots as $ql):
+                  $qlSave = max(0, (float)$ql['retail_avg_per_kg'] - (float)$ql['price_per_kg']);
+                ?>
+                  <a class="dash-mini-row" href="product.php?id=<?php echo (int)$ql['id']; ?>">
+                    <img src="<?php echo e(crop_image_src((string)$ql['image_url'], (string)$ql['category'])); ?>" alt="<?php echo e($ql['crop_name']); ?>" />
+                    <div style="min-width:0;">
+                      <strong><?php echo e($ql['crop_name']); ?></strong>
+                      <span><?php echo e($ql['farmer_name']); ?> · <?php echo number_format((float)$ql['quantity_kg'], 0); ?> kg left</span>
+                    </div>
+                    <div style="text-align:right;flex-shrink:0;">
+                      <strong>₹<?php echo number_format((float)$ql['price_per_kg'], 0); ?>/kg</strong>
+                      <?php if ($qlSave > 0): ?><span>Save ₹<?php echo number_format($qlSave, 0); ?></span><?php endif; ?>
+                    </div>
+                  </a>
+                <?php endforeach; ?>
+              </div>
+            <?php elseif ($user['role'] === 'farmer'): ?>
+              <div class="dash-insight-head">
+                <h3>Today's Bihta Bhav Snapshot</h3>
+                <a href="ai-price.php" class="dash-link-all">Calculator &rarr;</a>
+              </div>
+              <div class="dash-mini-list">
+                <?php foreach ($farmerBenchmarks as $fb):
+                  $fairSug = round(((float)$fb['mandi_avg_per_kg'] + (float)$fb['retail_avg_per_kg']) / 2, 1);
+                ?>
+                  <a class="dash-mini-row" href="dashboard.php?tab=sell&crop=<?php echo urlencode($fb['crop_name']); ?>&price=<?php echo urlencode((string)$fairSug); ?>">
+                    <div class="bhav-dot-icon">₹</div>
+                    <div style="min-width:0;">
+                      <strong><?php echo e($fb['crop_name']); ?></strong>
+                      <span>MSP ₹<?php echo number_format((float)$fb['msp_per_kg'], 0); ?> · Mandi ₹<?php echo number_format((float)$fb['mandi_avg_per_kg'], 0); ?></span>
+                    </div>
+                    <div style="text-align:right;flex-shrink:0;">
+                      <strong>₹<?php echo number_format($fairSug, 1); ?>/kg</strong>
+                      <span>List at rate &rarr;</span>
+                    </div>
+                  </a>
+                <?php endforeach; ?>
+              </div>
+            <?php else: ?>
+              <div class="dash-insight-head">
+                <h3>Top Traded Bihta Crops</h3>
+                <a href="compare.php" class="dash-link-all">Price Compare &rarr;</a>
+              </div>
+              <div class="dash-mini-list">
+                <?php foreach ($adminTopCrops as $tc): ?>
+                  <div class="dash-mini-row">
+                    <div class="bhav-dot-icon"><?php echo (int)$tc['order_cnt']; ?>x</div>
+                    <div style="min-width:0;">
+                      <strong><?php echo e($tc['crop_name']); ?></strong>
+                      <span><?php echo number_format((float)$tc['total_kg'], 0); ?> kg fulfilled</span>
+                    </div>
+                    <div style="text-align:right;flex-shrink:0;">
+                      <strong>₹<?php echo number_format((float)$tc['total_val'], 0); ?></strong>
+                      <span>Direct GMV</span>
+                    </div>
+                  </div>
+                <?php endforeach; ?>
+              </div>
+            <?php endif; ?>
+          </div>
+        </div>
+
+        <!-- Order Toolbar: Title + Live Search + Status Filter Pills with Counts -->
+        <div class="dash-orders-toolbar">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+            <h2 style="margin:0;color:var(--emerald-900);font-size:1.28rem;">
+              <?php echo $user['role'] === 'farmer' ? 'Incoming Orders &amp; Dispatch' : 'Order Tracking'; ?>
+              <span style="font-size:0.86rem;font-weight:600;color:var(--ink-600);margin-left:6px;">(<?php echo count($filteredOrders); ?>)</span>
+            </h2>
+            <div class="dash-search-wrap">
+              <input id="orderSearchInput" type="search" class="input dash-search-input" placeholder="Search order ID, crop, person, or address..." aria-label="Search orders" />
+            </div>
+          </div>
+
           <div class="tabs" style="margin-bottom:0;">
-            <?php foreach (['' => 'All', 'Pending' => 'Pending', 'Accepted' => 'Accepted', 'In Transit' => 'In Transit', 'Completed' => 'Completed', 'Cancelled' => 'Cancelled'] as $stVal => $stLbl): ?>
-              <a class="tab-btn <?php echo $statusFilter === $stVal ? 'active' : ''; ?>" style="padding:6px 12px;font-size:0.82rem;" href="dashboard.php?tab=orders<?php echo $stVal !== '' ? '&status=' . urlencode($stVal) : ''; ?>"><?php echo e($stLbl); ?></a>
+            <?php foreach (['' => 'All', 'Pending' => 'Pending', 'Accepted' => 'Accepted', 'In Transit' => 'In Transit', 'Completed' => 'Completed', 'Cancelled' => 'Cancelled'] as $stVal => $stLbl):
+              $cnt = $statusCounts[$stVal] ?? 0;
+            ?>
+              <a class="tab-btn <?php echo $statusFilter === $stVal ? 'active' : ''; ?>" style="padding:6px 12px;font-size:0.82rem;" href="dashboard.php?tab=orders<?php echo $stVal !== '' ? '&status=' . urlencode($stVal) : ''; ?>">
+                <?php echo e($stLbl); ?> <span class="tab-cnt"><?php echo $cnt; ?></span>
+              </a>
             <?php endforeach; ?>
           </div>
         </div>
@@ -429,25 +690,34 @@ require __DIR__ . '/includes/header.php';
           <div class="panel" style="text-align:center;padding:34px;">
             <h3 style="margin:0 0 8px;color:var(--emerald-900);">No orders in this view</h3>
             <p style="margin:0 0 16px;color:var(--ink-600);">
-              <?php echo $user['role'] === 'buyer' ? 'Explore fresh Bihta harvests to place your first direct order.' : 'Orders placed by buyers on your crop lots will appear here.'; ?>
+              <?php echo $user['role'] === 'buyer' ? 'Explore fresh Bihta harvests to place your first direct order.' : 'Orders matching this filter will appear here.'; ?>
             </p>
-            <?php if ($user['role'] === 'buyer'): ?>
+            <?php if ($statusFilter !== ''): ?>
+              <a href="dashboard.php?tab=orders" class="btn btn-outline btn-sm">Show All Orders</a>
+            <?php elseif ($user['role'] === 'buyer'): ?>
               <a href="marketplace.php" class="btn btn-primary btn-sm">Explore Marketplace</a>
             <?php endif; ?>
           </div>
         <?php else: ?>
-          <div class="order-tickets">
+          <div id="orderTicketsList" class="order-tickets">
             <?php foreach ($filteredOrders as $o):
               $isSeller = (int)$o['farmer_id'] === $user['id'] || $user['role'] === 'admin';
               $statusClass = 'status-' . str_replace(' ', '-', $o['status']);
               $imgSrc = crop_image_src((string)$o['image_url'], (string)$o['category']);
               $stepRank = ['Pending' => 1, 'Accepted' => 2, 'In Transit' => 3, 'Completed' => 4][$o['status']] ?? 0;
+              $orderSaving = max(0, ((float)$o['retail_avg_per_kg'] - (float)$o['unit_price']) * (float)$o['quantity_kg']);
+              $searchHaystack = strtolower($o['order_code'] . ' ' . $o['crop_name'] . ' ' . $o['farmer_name'] . ' ' . $o['buyer_name'] . ' ' . $o['delivery_address'] . ' ' . $o['status']);
             ?>
-              <article class="order-ticket">
+              <article class="order-ticket" data-search="<?php echo e($searchHaystack); ?>">
                 <div class="order-ticket-head">
-                  <div>
+                  <div class="order-head-left">
                     <strong style="color:var(--emerald-900);font-size:1rem;"><?php echo e($o['order_code']); ?></strong>
-                    <span style="font-size:0.8rem;color:var(--ink-600);margin-left:8px;"><?php echo e(substr((string)$o['created_at'], 0, 10)); ?> · <?php echo e($o['payment_method']); ?></span>
+                    <span class="order-date-meta"><?php echo e(substr((string)$o['created_at'], 0, 10)); ?> · <?php echo e($o['payment_method']); ?></span>
+                    <?php if ($user['role'] === 'buyer' && $orderSaving > 0): ?>
+                      <span class="order-edge-pill">Saved ₹<?php echo number_format($orderSaving, 0); ?> vs retail</span>
+                    <?php elseif ($user['role'] === 'farmer'): ?>
+                      <span class="order-edge-pill">100% Direct · 0% Fee</span>
+                    <?php endif; ?>
                   </div>
                   <span class="status-pill <?php echo e($statusClass); ?>"><?php echo e($o['status']); ?></span>
                 </div>
@@ -455,16 +725,18 @@ require __DIR__ . '/includes/header.php';
                 <div class="order-ticket-body">
                   <img src="<?php echo e($imgSrc); ?>" alt="<?php echo e($o['crop_name']); ?>" class="order-crop-img" />
 
-                  <div>
+                  <div style="min-width:0;">
                     <div style="font-size:1.05rem;font-weight:800;color:var(--emerald-900);">
                       <a href="product.php?id=<?php echo (int)$o['product_id']; ?>"><?php echo e($o['crop_name']); ?></a>
                       <span style="font-weight:600;color:var(--ink-600);font-size:0.9rem;">· <?php echo number_format((float)$o['quantity_kg'], 0); ?> kg × ₹<?php echo number_format((float)$o['unit_price'], 2); ?>/kg</span>
                     </div>
                     <div class="meta-line" style="margin-top:4px;">
                       <?php if ($user['role'] === 'buyer'): ?>
-                        <span>Grower: <strong><?php echo e($o['farmer_name']); ?></strong> (<?php echo e($o['farmer_phone']); ?>)</span>
+                        <span>Grower: <strong><?php echo e($o['farmer_name']); ?></strong> (<a href="tel:<?php echo e(preg_replace('/\s+/', '', (string)$o['farmer_phone'])); ?>" class="tel-link"><?php echo e($o['farmer_phone']); ?></a>)</span>
+                      <?php elseif ($user['role'] === 'farmer'): ?>
+                        <span>Buyer: <strong><?php echo e($o['buyer_name']); ?></strong> (<a href="tel:<?php echo e(preg_replace('/\s+/', '', (string)$o['buyer_phone'])); ?>" class="tel-link"><?php echo e($o['buyer_phone']); ?></a>)</span>
                       <?php else: ?>
-                        <span>Buyer: <strong><?php echo e($o['buyer_name']); ?></strong> (<?php echo e($o['buyer_phone']); ?>)</span>
+                        <span><?php echo e($o['farmer_name']); ?> &rarr; <strong><?php echo e($o['buyer_name']); ?></strong> (<a href="tel:<?php echo e(preg_replace('/\s+/', '', (string)$o['buyer_phone'])); ?>" class="tel-link"><?php echo e($o['buyer_phone']); ?></a>)</span>
                       <?php endif; ?>
                     </div>
                     <div style="font-size:0.84rem;color:var(--ink-600);margin-top:4px;">
@@ -473,9 +745,9 @@ require __DIR__ . '/includes/header.php';
                     </div>
                   </div>
 
-                  <div style="text-align:right;">
+                  <div class="order-right-col">
                     <div style="font-size:1.25rem;font-weight:800;color:var(--emerald-900);">₹<?php echo number_format((float)$o['total_amount'], 2); ?></div>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px;">
+                    <div class="order-action-btns">
                       <?php if ($isSeller && !in_array($o['status'], ['Completed', 'Cancelled'], true)): ?>
                         <?php if ($o['status'] === 'Pending'): ?>
                           <form method="post" action="dashboard.php?tab=orders">
@@ -520,6 +792,21 @@ require __DIR__ . '/includes/header.php';
                       <?php elseif ($o['status'] === 'Completed' && $user['role'] === 'buyer'): ?>
                         <a href="product.php?id=<?php echo (int)$o['product_id']; ?>" class="btn btn-outline btn-sm">Order Again</a>
                       <?php endif; ?>
+
+                      <button type="button"
+                        class="btn btn-outline btn-sm js-parchi-btn"
+                        data-code="<?php echo e($o['order_code']); ?>"
+                        data-date="<?php echo e(substr((string)$o['created_at'], 0, 10)); ?>"
+                        data-status="<?php echo e($o['status']); ?>"
+                        data-crop="<?php echo e($o['crop_name']); ?>"
+                        data-qty="<?php echo e(number_format((float)$o['quantity_kg'], 0) . ' kg'); ?>"
+                        data-rate="<?php echo e('₹' . number_format((float)$o['unit_price'], 2) . '/kg'); ?>"
+                        data-total="<?php echo e('₹' . number_format((float)$o['total_amount'], 2)); ?>"
+                        data-saving="<?php echo e('₹' . number_format($orderSaving, 0)); ?>"
+                        data-farmer="<?php echo e($o['farmer_name'] . (!empty($o['farm_name']) ? ' (' . $o['farm_name'] . ')' : '')); ?>"
+                        data-buyer="<?php echo e($o['buyer_name']); ?>"
+                        data-payment="<?php echo e($o['payment_method']); ?>"
+                        data-address="<?php echo e($o['delivery_address']); ?>">Parchi</button>
                     </div>
                   </div>
                 </div>
@@ -535,16 +822,86 @@ require __DIR__ . '/includes/header.php';
               </article>
             <?php endforeach; ?>
           </div>
+          <div id="orderSearchEmpty" class="panel" style="display:none;text-align:center;padding:28px;">
+            <strong style="color:var(--emerald-900);">No matching orders found</strong>
+            <p style="margin:6px 0 0;color:var(--ink-600);font-size:0.9rem;">Try clearing the search box or switching status filter.</p>
+          </div>
         <?php endif; ?>
 
       <?php elseif ($tab === 'sell' && in_array($user['role'], ['farmer', 'admin'], true)): ?>
         <div class="two-col">
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+              <div>
+                <h3 style="margin:0;color:var(--emerald-900);">Your Harvest Inventory (<?php echo count($myProducts); ?>)</h3>
+                <p style="margin:2px 0 0;font-size:0.84rem;color:var(--ink-600);">Edit rates or stock directly below, pause seasonal lots, or compare against Bihta Mandi rates.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <span class="dash-mini-tag"><?php echo $activeLotsCount; ?> Active</span>
+                <?php if ($lowStockCount > 0): ?><span class="dash-mini-tag warn"><?php echo $lowStockCount; ?> Low Stock</span><?php endif; ?>
+              </div>
+            </div>
+
+            <?php if (empty($myProducts)): ?>
+              <p style="color:var(--ink-600);margin:0;">You have no crop lots yet. Publish your first harvest lot below.</p>
+            <?php else: ?>
+              <?php foreach ($myProducts as $mp):
+                $mpImg = crop_image_src((string)$mp['image_url'], (string)$mp['category']);
+                $isLow = $mp['status'] === 'active' && (float)$mp['quantity_kg'] < 50;
+              ?>
+                <div class="lot-row-card">
+                  <img src="<?php echo e($mpImg); ?>" alt="<?php echo e($mp['crop_name']); ?>" class="lot-thumb" />
+                  <div style="min-width:0;">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                      <a href="product.php?id=<?php echo (int)$mp['id']; ?>" style="font-weight:800;color:var(--emerald-900);"><?php echo e($mp['crop_name']); ?></a>
+                      <span class="lot-status-pill <?php echo e($mp['status']); ?>"><?php echo e(ucwords(str_replace('_', ' ', $mp['status']))); ?></span>
+                      <?php if ($isLow): ?><span class="lot-status-pill low">Low Stock</span><?php endif; ?>
+                    </div>
+                    <div style="font-size:0.78rem;color:var(--ink-600);margin-top:3px;">
+                      <?php echo e($mp['grade']); ?> · <?php echo e($mp['category']); ?>
+                      <?php if ($user['role'] === 'admin' && !empty($mp['farmer_name'])): ?> · Grower: <?php echo e($mp['farmer_name']); ?><?php endif; ?>
+                      · <a href="ai-price.php?crop_name=<?php echo urlencode($mp['crop_name']); ?>" style="text-decoration:underline;font-weight:700;color:var(--emerald-800);">Check Bhav</a>
+                    </div>
+                  </div>
+                  <div class="lot-controls-wrap">
+                    <form method="post" action="dashboard.php?tab=sell" class="lot-inline-form">
+                      <?php echo csrf_field(); ?>
+                      <input type="hidden" name="op" value="update_product" />
+                      <input type="hidden" name="product_id" value="<?php echo (int)$mp['id']; ?>" />
+                      <label class="mini-field">
+                        <span>Rate ₹/kg</span>
+                        <input class="input" type="number" step="0.1" min="1" name="price_per_kg" value="<?php echo e(number_format((float)$mp['price_per_kg'], 2, '.', '')); ?>" />
+                      </label>
+                      <label class="mini-field">
+                        <span>Stock kg</span>
+                        <input class="input" type="number" step="1" min="0" name="quantity_kg" value="<?php echo e((float)$mp['quantity_kg']); ?>" />
+                      </label>
+                      <button class="btn btn-primary btn-sm" type="submit">Save</button>
+                    </form>
+                    <form method="post" action="dashboard.php?tab=sell">
+                      <?php echo csrf_field(); ?>
+                      <input type="hidden" name="op" value="toggle_product_status" />
+                      <input type="hidden" name="product_id" value="<?php echo (int)$mp['id']; ?>" />
+                      <button class="btn btn-outline btn-sm" type="submit"><?php echo $mp['status'] === 'paused' ? 'Resume' : 'Pause'; ?></button>
+                    </form>
+                    <form method="post" action="dashboard.php?tab=sell" onsubmit="return confirm('Delete this crop listing?');">
+                      <?php echo csrf_field(); ?>
+                      <input type="hidden" name="op" value="delete_product" />
+                      <input type="hidden" name="product_id" value="<?php echo (int)$mp['id']; ?>" />
+                      <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                    </form>
+                  </div>
+                </div>
+              <?php endforeach; ?>
+            <?php endif; ?>
+          </div>
+
           <form method="post" action="dashboard.php?tab=sell" enctype="multipart/form-data" class="panel form-grid">
             <?php echo csrf_field(); ?>
             <input type="hidden" name="op" value="add_product" />
             <div class="field full-span">
               <h3 style="margin:0;color:var(--emerald-900);">Publish New Harvest Lot</h3>
-              <p style="margin:2px 0 0;font-size:0.84rem;color:var(--ink-600);">Need rate guidance? Check the <a href="ai-price.php" style="text-decoration:underline;font-weight:700;color:var(--emerald-900);">Bihta Bhav Desk</a>.</p>
+              <p style="margin:2px 0 0;font-size:0.84rem;color:var(--ink-600);">Need rate guidance? Open <a href="ai-price.php" style="text-decoration:underline;font-weight:700;color:var(--emerald-900);">Bihta Bhav Desk</a> to check MSP &amp; retail gap.</p>
             </div>
             <div class="field">
               <label>Crop Name (English)</label>
@@ -619,43 +976,19 @@ require __DIR__ . '/includes/header.php';
               <button class="btn btn-primary" type="submit" style="width:100%;">Publish Crop Lot</button>
             </div>
           </form>
-
-          <div class="panel">
-            <h3 style="margin:0 0 10px;color:var(--emerald-900);">Your Harvest Inventory (<?php echo count($myProducts); ?>)</h3>
-            <?php foreach ($myProducts as $mp):
-              $mpImg = crop_image_src((string)$mp['image_url'], (string)$mp['category']);
-            ?>
-              <div class="lot-row-card">
-                <img src="<?php echo e($mpImg); ?>" alt="<?php echo e($mp['crop_name']); ?>" class="lot-thumb" />
-                <div>
-                  <a href="product.php?id=<?php echo (int)$mp['id']; ?>" style="font-weight:800;color:var(--emerald-900);"><?php echo e($mp['crop_name']); ?></a>
-                  <div style="font-size:0.78rem;color:var(--ink-600);">
-                    <?php echo e($mp['grade']); ?> · <?php echo e($mp['status']); ?> · <a href="ai-price.php?crop_name=<?php echo urlencode($mp['crop_name']); ?>" style="text-decoration:underline;">Check Bhav</a>
-                  </div>
-                </div>
-                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                  <form method="post" action="dashboard.php?tab=sell" style="display:flex;gap:6px;align-items:center;">
-                    <?php echo csrf_field(); ?>
-                    <input type="hidden" name="op" value="update_product" />
-                    <input type="hidden" name="product_id" value="<?php echo (int)$mp['id']; ?>" />
-                    <input class="input" type="number" step="0.1" min="1" name="price_per_kg" value="<?php echo e(number_format((float)$mp['price_per_kg'], 2, '.', '')); ?>" style="width:92px;padding:5px 8px;" title="Price ₹/kg" />
-                    <input class="input" type="number" step="1" min="0" name="quantity_kg" value="<?php echo e((float)$mp['quantity_kg']); ?>" style="width:92px;padding:5px 8px;" title="Stock kg" />
-                    <button class="btn btn-outline btn-sm" type="submit">Save</button>
-                  </form>
-                  <form method="post" action="dashboard.php?tab=sell">
-                    <?php echo csrf_field(); ?>
-                    <input type="hidden" name="op" value="delete_product" />
-                    <input type="hidden" name="product_id" value="<?php echo (int)$mp['id']; ?>" />
-                    <button class="btn btn-danger btn-sm" type="submit">Delete</button>
-                  </form>
-                </div>
-              </div>
-            <?php endforeach; ?>
-          </div>
         </div>
 
       <?php elseif ($tab === 'profile'): ?>
-        <form method="post" action="dashboard.php?tab=profile" class="panel form-grid">
+        <div class="panel dash-identity-card">
+          <div class="dash-identity-grid">
+            <div><small>Account Email</small><strong><?php echo e($user['email']); ?></strong></div>
+            <div><small>Workspace Role</small><strong><?php echo e(ucfirst($user['role'])); ?></strong></div>
+            <div><small>KYC Status</small><strong><?php echo $user['is_verified'] ? 'Verified Pilot Member' : 'Verification Pending'; ?></strong></div>
+            <div><small>Member Since</small><strong><?php echo e(substr((string)($user['created_at'] ?? date('Y-m-d')), 0, 10)); ?></strong></div>
+          </div>
+        </div>
+
+        <form method="post" action="dashboard.php?tab=profile" class="panel form-grid" style="margin-top:16px;">
           <?php echo csrf_field(); ?>
           <input type="hidden" name="op" value="update_profile" />
           <div class="field full-span"><h3 style="margin:0;color:var(--emerald-900);">Account &amp; Location Details</h3></div>
@@ -677,17 +1010,33 @@ require __DIR__ . '/includes/header.php';
 
       <?php elseif ($tab === 'admin' && $user['role'] === 'admin'): ?>
         <div class="panel">
-          <h3 style="margin:0 0 12px;color:var(--emerald-900);">Pilot Grower &amp; Buyer KYC Directory</h3>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+            <div>
+              <h3 style="margin:0;color:var(--emerald-900);">Pilot Grower &amp; Buyer KYC Directory</h3>
+              <p style="margin:2px 0 0;font-size:0.84rem;color:var(--ink-600);"><?php echo $verifiedCount; ?> verified of <?php echo count($adminUsers); ?> accounts · <?php echo $farmerCount; ?> farmers, <?php echo $buyerCount; ?> buyers.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <input id="adminUserSearch" type="search" class="input dash-search-input" style="max-width:220px;" placeholder="Filter name or phone..." />
+            </div>
+          </div>
+
+          <div class="tabs" id="adminRoleFilters" style="margin-bottom:14px;">
+            <button type="button" class="tab-btn active" data-filter="all">All (<?php echo count($adminUsers); ?>)</button>
+            <button type="button" class="tab-btn" data-filter="unverified">Pending KYC (<?php echo max(0, count($adminUsers) - $verifiedCount); ?>)</button>
+            <button type="button" class="tab-btn" data-filter="farmer">Farmers (<?php echo $farmerCount; ?>)</button>
+            <button type="button" class="tab-btn" data-filter="buyer">Buyers (<?php echo $buyerCount; ?>)</button>
+          </div>
+
           <div class="table-wrap">
             <table>
               <thead><tr><th>Name &amp; Email</th><th>Role</th><th>Location</th><th>Phone</th><th>KYC Status</th><th>Action</th></tr></thead>
-              <tbody>
+              <tbody id="adminUserRows">
                 <?php foreach ($adminUsers as $au): ?>
-                  <tr>
+                  <tr data-role="<?php echo e($au['role']); ?>" data-verified="<?php echo (int)$au['is_verified']; ?>" data-search="<?php echo e(strtolower($au['full_name'] . ' ' . $au['email'] . ' ' . $au['phone'] . ' ' . $au['district'])); ?>">
                     <td><strong><?php echo e($au['full_name']); ?></strong><br><small><?php echo e($au['email']); ?></small></td>
                     <td><?php echo e(ucfirst($au['role'])); ?></td>
                     <td><?php echo e(format_location((string)$au['region'], (string)($au['district'] ?? ''))); ?></td>
-                    <td><?php echo e($au['phone']); ?></td>
+                    <td><a href="tel:<?php echo e(preg_replace('/\s+/', '', (string)$au['phone'])); ?>" class="tel-link"><?php echo e($au['phone']); ?></a></td>
                     <td><?php echo (int)$au['is_verified'] ? '<span class="badge badge-organic">Verified</span>' : '<span class="badge">Unverified</span>'; ?></td>
                     <td>
                       <form method="post" action="dashboard.php?tab=admin">
@@ -703,56 +1052,198 @@ require __DIR__ . '/includes/header.php';
             </table>
           </div>
         </div>
+
+        <div class="panel" style="margin-top:18px;">
+          <h3 style="margin:0 0 12px;color:var(--emerald-900);">Marketplace Crop Lot Moderation (<?php echo count($myProducts); ?>)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Crop Lot</th><th>Grower</th><th>Direct Rate</th><th>Stock</th><th>Status</th><th>Moderation</th></tr></thead>
+              <tbody>
+                <?php foreach ($myProducts as $mp): ?>
+                  <tr>
+                    <td><a href="product.php?id=<?php echo (int)$mp['id']; ?>" style="font-weight:700;color:var(--emerald-900);"><?php echo e($mp['crop_name']); ?></a><br><small><?php echo e($mp['grade']); ?></small></td>
+                    <td><?php echo e($mp['farmer_name'] ?? 'Pilot Grower'); ?></td>
+                    <td>₹<?php echo number_format((float)$mp['price_per_kg'], 2); ?>/kg</td>
+                    <td><?php echo number_format((float)$mp['quantity_kg'], 0); ?> kg</td>
+                    <td><span class="lot-status-pill <?php echo e($mp['status']); ?>"><?php echo e(ucwords(str_replace('_', ' ', $mp['status']))); ?></span></td>
+                    <td>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <form method="post" action="dashboard.php?tab=admin">
+                          <?php echo csrf_field(); ?>
+                          <input type="hidden" name="op" value="toggle_product_status" />
+                          <input type="hidden" name="return_tab" value="admin" />
+                          <input type="hidden" name="product_id" value="<?php echo (int)$mp['id']; ?>" />
+                          <button class="btn btn-outline btn-sm" type="submit"><?php echo $mp['status'] === 'paused' ? 'Resume' : 'Pause'; ?></button>
+                        </form>
+                        <form method="post" action="dashboard.php?tab=admin" onsubmit="return confirm('Remove this marketplace listing?');">
+                          <?php echo csrf_field(); ?>
+                          <input type="hidden" name="op" value="delete_product" />
+                          <input type="hidden" name="return_tab" value="admin" />
+                          <input type="hidden" name="product_id" value="<?php echo (int)$mp['id']; ?>" />
+                          <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
+        </div>
       <?php endif; ?>
     </div>
   </div>
 </section>
 
-<!-- Dashboard Bottom Navigation -->
+<!-- Order Parchi / Receipt Modal -->
+<div id="parchiModal" class="ks-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="parchiModalTitle">
+  <div class="ks-modal">
+    <div class="ks-modal-head">
+      <div>
+        <small style="color:var(--ink-600);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">KisaanSetu Direct Parchi</small>
+        <h3 id="parchiModalTitle" style="margin:2px 0 0;color:var(--emerald-900);">Order Receipt</h3>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" id="parchiCloseBtn">Close</button>
+    </div>
+    <div class="ks-parchi-body" id="parchiBody">
+      <div class="parchi-line"><span>Order Reference</span><strong id="pCode">—</strong></div>
+      <div class="parchi-line"><span>Date &amp; Status</span><strong id="pDateStatus">—</strong></div>
+      <div class="parchi-line"><span>Harvest Commodity</span><strong id="pCrop">—</strong></div>
+      <div class="parchi-line"><span>Quantity × Farm-Gate Rate</span><strong id="pQtyRate">—</strong></div>
+      <div class="parchi-line"><span>Grower / Collective</span><strong id="pFarmer">—</strong></div>
+      <div class="parchi-line"><span>Buyer</span><strong id="pBuyer">—</strong></div>
+      <div class="parchi-line"><span>Delivery Point</span><strong id="pAddress">—</strong></div>
+      <div class="parchi-line"><span>Settlement Mode</span><strong id="pPayment">—</strong></div>
+      <div class="parchi-total-row">
+        <div><span>Total Direct Payout (0% Commission)</span><small id="pSaving" style="display:block;color:#166534;font-weight:700;"></small></div>
+        <strong id="pTotal" style="font-size:1.35rem;color:var(--emerald-900);">—</strong>
+      </div>
+    </div>
+    <div class="ks-modal-foot">
+      <button type="button" class="btn btn-primary btn-sm" onclick="window.print();">Print Parchi</button>
+    </div>
+  </div>
+</div>
+
+<!-- Responsive Bottom Navigation Bar -->
 <nav class="dash-bottom-nav" aria-label="Dashboard Navigation">
-  <a class="dash-bnav-item <?php echo $tab === 'orders' ? 'active' : ''; ?>" href="dashboard.php?tab=orders">
+  <a class="dash-bnav-item <?php echo $tab === 'orders' ? 'active' : ''; ?>" <?php echo $tab === 'orders' ? 'aria-current="page"' : ''; ?> href="dashboard.php?tab=orders">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+    <span><?php echo $user['role'] === 'farmer' ? 'Incoming' : 'Orders'; ?></span>
     <?php if (count($orders) > 0): ?><span class="dash-bnav-badge"><?php echo count($orders); ?></span><?php endif; ?>
-    <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
-    <span>Orders</span>
   </a>
 
   <?php if (in_array($user['role'], ['farmer', 'admin'], true)): ?>
-    <a class="dash-bnav-item <?php echo $tab === 'sell' ? 'active' : ''; ?>" href="dashboard.php?tab=sell">
-      <span class="dash-bnav-badge"><?php echo count($myProducts); ?></span>
-      <svg viewBox="0 0 24 24"><path d="M12 20v-9"/><path d="M12 11c0-4-3.5-7-8-7 0 4.5 3 8 8 7Z"/><path d="M12 14c0-4 3.5-7 8-7 0 4.5-3 8-8 7Z"/></svg>
+    <a class="dash-bnav-item <?php echo $tab === 'sell' ? 'active' : ''; ?>" <?php echo $tab === 'sell' ? 'aria-current="page"' : ''; ?> href="dashboard.php?tab=sell">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
       <span>Crop Lots</span>
+      <?php if (count($myProducts) > 0): ?><span class="dash-bnav-badge"><?php echo count($myProducts); ?></span><?php endif; ?>
     </a>
   <?php else: ?>
     <a class="dash-bnav-item" href="marketplace.php">
-      <svg viewBox="0 0 24 24"><path d="M3 9l1-4h16l1 4"/><path d="M4 9v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M9 21V13h6v8"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1-5h16l1 5"/><path d="M4 9v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M9 21v-6h6v6"/></svg>
       <span>Market</span>
     </a>
   <?php endif; ?>
 
   <a class="dash-bnav-item" href="ai-price.php">
-    <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 4 3 5-6"/></svg>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>
     <span>Bhav Desk</span>
   </a>
 
-  <a class="dash-bnav-item <?php echo $tab === 'profile' ? 'active' : ''; ?>" href="dashboard.php?tab=profile">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+  <a class="dash-bnav-item <?php echo $tab === 'profile' ? 'active' : ''; ?>" <?php echo $tab === 'profile' ? 'aria-current="page"' : ''; ?> href="dashboard.php?tab=profile">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.8-3.8 5-5.5 8-5.5s6.2 1.7 8 5.5"/></svg>
     <span>Profile</span>
   </a>
 
   <?php if ($user['role'] === 'admin'): ?>
-    <a class="dash-bnav-item <?php echo $tab === 'admin' ? 'active' : ''; ?>" href="dashboard.php?tab=admin">
-      <span class="dash-bnav-badge"><?php echo count($adminUsers); ?></span>
-      <svg viewBox="0 0 24 24"><path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
+    <a class="dash-bnav-item <?php echo $tab === 'admin' ? 'active' : ''; ?>" <?php echo $tab === 'admin' ? 'aria-current="page"' : ''; ?> href="dashboard.php?tab=admin">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span>KYC</span>
     </a>
   <?php else: ?>
     <a class="dash-bnav-item" href="compare.php">
-      <svg viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
       <span>Compare</span>
     </a>
   <?php endif; ?>
 </nav>
 
-<script>document.body.classList.add('dash-page-pad');</script>
+<script>
+document.body.classList.add('dash-page-pad');
+(function () {
+  // Instant Order Search
+  var orderSearch = document.getElementById('orderSearchInput');
+  var ticketsWrap = document.getElementById('orderTicketsList');
+  var emptyState = document.getElementById('orderSearchEmpty');
+  if (orderSearch && ticketsWrap) {
+    var cards = Array.prototype.slice.call(ticketsWrap.querySelectorAll('.order-ticket'));
+    orderSearch.addEventListener('input', function () {
+      var q = orderSearch.value.trim().toLowerCase();
+      var shown = 0;
+      cards.forEach(function (c) {
+        var hay = c.getAttribute('data-search') || '';
+        var ok = !q || hay.indexOf(q) !== -1;
+        c.style.display = ok ? '' : 'none';
+        if (ok) shown++;
+      });
+      if (emptyState) emptyState.style.display = shown === 0 ? 'block' : 'none';
+    });
+  }
+
+  // Admin KYC Role/Verification Filter + Search
+  var roleTabs = document.getElementById('adminRoleFilters');
+  var adminSearch = document.getElementById('adminUserSearch');
+  var adminRowsWrap = document.getElementById('adminUserRows');
+  if (roleTabs && adminRowsWrap) {
+    var activeFilter = 'all';
+    var applyAdminFilter = function () {
+      var q = adminSearch ? adminSearch.value.trim().toLowerCase() : '';
+      Array.prototype.slice.call(adminRowsWrap.querySelectorAll('tr')).forEach(function (tr) {
+        var r = tr.getAttribute('data-role') || '';
+        var v = tr.getAttribute('data-verified') || '0';
+        var hay = tr.getAttribute('data-search') || '';
+        var matchRole = activeFilter === 'all' || (activeFilter === 'unverified' && v === '0') || (r === activeFilter);
+        var matchQ = !q || hay.indexOf(q) !== -1;
+        tr.style.display = (matchRole && matchQ) ? '' : 'none';
+      });
+    };
+    roleTabs.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('button[data-filter]');
+      if (!btn) return;
+      activeFilter = btn.getAttribute('data-filter');
+      Array.prototype.slice.call(roleTabs.querySelectorAll('button')).forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      applyAdminFilter();
+    });
+    if (adminSearch) adminSearch.addEventListener('input', applyAdminFilter);
+  }
+
+  // Order Parchi Modal
+  var modal = document.getElementById('parchiModal');
+  var closeBtn = document.getElementById('parchiCloseBtn');
+  if (modal) {
+    document.addEventListener('click', function (ev) {
+      var btn = ev.target.closest('.js-parchi-btn');
+      if (!btn) return;
+      document.getElementById('pCode').textContent = btn.getAttribute('data-code') || '—';
+      document.getElementById('pDateStatus').textContent = (btn.getAttribute('data-date') || '') + ' · ' + (btn.getAttribute('data-status') || '');
+      document.getElementById('pCrop').textContent = btn.getAttribute('data-crop') || '—';
+      document.getElementById('pQtyRate').textContent = (btn.getAttribute('data-qty') || '') + ' × ' + (btn.getAttribute('data-rate') || '');
+      document.getElementById('pFarmer').textContent = btn.getAttribute('data-farmer') || '—';
+      document.getElementById('pBuyer').textContent = btn.getAttribute('data-buyer') || '—';
+      document.getElementById('pAddress').textContent = btn.getAttribute('data-address') || '—';
+      document.getElementById('pPayment').textContent = btn.getAttribute('data-payment') || '—';
+      document.getElementById('pTotal').textContent = btn.getAttribute('data-total') || '—';
+      var sav = btn.getAttribute('data-saving') || '₹0';
+      document.getElementById('pSaving').textContent = sav !== '₹0' ? ('Estimated saving vs retail: ' + sav) : '';
+      modal.hidden = false;
+    });
+    if (closeBtn) closeBtn.addEventListener('click', function () { modal.hidden = true; });
+    modal.addEventListener('click', function (ev) { if (ev.target === modal) modal.hidden = true; });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !modal.hidden) modal.hidden = true; });
+  }
+})();
+</script>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>
