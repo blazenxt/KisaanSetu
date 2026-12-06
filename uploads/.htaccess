@@ -1,0 +1,2 @@
+RewriteEngine On
+RewriteRule \.(php|phtml|php3|php4|php5|phar|pl|py|jsp|asp|sh|cgi|htaccess)$ - [F,L,NC]

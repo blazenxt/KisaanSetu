@@ -1,0 +1,8 @@
+RewriteEngine On
+
+# Block direct HTTP access to SQL, Markdown, SQLite, and internal files (OpenLiteSpeed + Apache)
+RewriteRule \.(sqlite|db|sql|md)$ - [F,L,NC]
+RewriteRule ^(config|db)\.php$ - [F,L,NC]
+RewriteRule ^(includes|data)/ - [F,L,NC]
+
+Options -Indexes

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="ksBg" x1="12" y1="8" x2="108" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#194B33"/>
+      <stop offset="100%" stop-color="#0B2318"/>
+    </linearGradient>
+    <linearGradient id="ksSun" x1="60" y1="22" x2="60" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFD466"/>
+      <stop offset="100%" stop-color="#E59819"/>
+    </linearGradient>
+    <linearGradient id="ksGold" x1="20" y1="54" x2="100" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAD06C"/>
+      <stop offset="50%" stop-color="#EFA826"/>
+      <stop offset="100%" stop-color="#D48812"/>
+    </linearGradient>
+    <linearGradient id="ksLeaf" x1="60" y1="28" x2="60" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#76E89F"/>
+      <stop offset="100%" stop-color="#28A45A"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Shield / App Icon Base -->
+  <rect x="4" y="4" width="112" height="112" rx="28" fill="url(#ksBg)"/>
+  <rect x="7" y="7" width="106" height="106" rx="25" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+
+  <!-- Subtle Horizon Sun Glow -->
+  <circle cx="60" cy="54" r="24" fill="url(#ksSun)" opacity="0.22"/>
+  <path d="M40 56 A20 20 0 0 1 80 56 Z" fill="url(#ksSun)" opacity="0.92"/>
+
+  <!-- Central Wheat & Sprout Emblem Rising Above Bridge -->
+  <path d="M60 22 V63" stroke="#FFF4D2" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- Top Grain -->
+  <path d="M60 17 C63.5 20.5 63.5 25 60 28 C56.5 25 56.5 20.5 60 17 Z" fill="#FAD06C"/>
+  <!-- Upper Pair -->
+  <path d="M58.5 31 C51 29.5 46 33 47 39 C52 39.5 56.5 36.5 58.5 31 Z" fill="url(#ksLeaf)"/>
+  <path d="M61.5 31 C69 29.5 74 33 73 39 C68 39.5 63.5 36.5 61.5 31 Z" fill="url(#ksGold)"/>
+  <!-- Lower Pair -->
+  <path d="M58.5 41.5 C49.5 39.5 43.5 44 45 50.5 C51 51 56.5 47.5 58.5 41.5 Z" fill="url(#ksGold)"/>
+  <path d="M61.5 41.5 C70.5 39.5 76.5 44 75 50.5 C69 51 63.5 47.5 61.5 41.5 Z" fill="url(#ksLeaf)"/>
+
+  <!-- Terraced Farm Fields Background -->
+  <path d="M12 82 C30 74 44 74 60 79 C76 84 90 83 108 75 L108 98 C108 104 103 109 97 109 L23 109 C17 109 12 104 12 98 Z" fill="#143D29"/>
+  <path d="M12 89 C32 84 48 87 64 91 C82 95 95 92 108 86 L108 98 C108 104 103 109 97 109 L23 109 C17 109 12 104 12 98 Z" fill="#1D5439"/>
+
+  <!-- Setu (Bridge) Deck & Parabolic Arch -->
+  <path d="M18 70 H102" stroke="#FBF9F4" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M22 86 C34 65 47 58 60 58 C73 58 86 65 98 86" stroke="url(#ksGold)" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- Bridge Suspension / Support Pillars -->
+  <line x1="34" y1="68" x2="34" y2="75" stroke="#FAD06C" stroke-width="2" stroke-linecap="round"/>
+  <line x1="46" y1="61" x2="46" y2="70" stroke="#FAD06C" stroke-width="2" stroke-linecap="round"/>
+  <line x1="74" y1="61" x2="74" y2="70" stroke="#FAD06C" stroke-width="2" stroke-linecap="round"/>
+  <line x1="86" y1="68" x2="86" y2="75" stroke="#FAD06C" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Subtle River Flow Under Arch -->
+  <path d="M36 96 C46 92 54 92 60 95 C66 98 74 98 84 94" stroke="#76E89F" stroke-width="2.2" stroke-linecap="round" opacity="0.7"/>
+</svg>

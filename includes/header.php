@@ -1,0 +1,97 @@
+<?php
+if (realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) {
+    http_response_code(403);
+    exit;
+}
+if (!isset($pageTitle)) {
+    $pageTitle = 'KisaanSetu — Direct Farm-to-Buyer Agricultural Marketplace';
+}
+if (!isset($activeNav)) {
+    $activeNav = '';
+}
+$lang = current_lang();
+$flash = consume_flash();
+$headerUser = isset($pdo) ? current_user($pdo) : null;
+$nextLang = $lang === 'en' ? 'hi' : 'en';
+$nextLangLabel = $lang === 'en' ? 'हिन्दी' : 'English';
+?>
+<!DOCTYPE html>
+<html lang="<?php echo e($lang); ?>">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><?php echo e($pageTitle); ?></title>
+  <link rel="icon" type="image/svg+xml" href="assets/images/kisaansetu-logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=8" />
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a href="index.php" class="brand">
+      <img src="assets/images/kisaansetu-logo.svg" alt="KisaanSetu Logo" class="brand-logo" />
+      <div>
+        <div class="brand-title">Kisaan<span class="brand-accent">Setu</span></div>
+        <div class="brand-sub"><?php echo e(t('brand_sub')); ?></div>
+      </div>
+    </a>
+
+    <nav class="nav-links" id="mainNav">
+      <a href="index.php" class="nav-link <?php echo $activeNav === 'home' ? 'active' : ''; ?>"><?php echo e(t('nav_home')); ?></a>
+      <a href="marketplace.php" class="nav-link <?php echo $activeNav === 'marketplace' ? 'active' : ''; ?>"><?php echo e(t('nav_market')); ?></a>
+      <a href="compare.php" class="nav-link <?php echo $activeNav === 'compare' ? 'active' : ''; ?>"><?php echo e(t('nav_compare')); ?></a>
+      <a href="ai-price.php" class="nav-link <?php echo $activeNav === 'ai' ? 'active' : ''; ?>"><?php echo e(t('nav_ai')); ?></a>
+      <a href="farmers.php" class="nav-link <?php echo $activeNav === 'farmers' ? 'active' : ''; ?>"><?php echo e(t('nav_farmers')); ?></a>
+      <?php if ($headerUser): ?>
+        <a href="dashboard.php" class="nav-link <?php echo $activeNav === 'dashboard' ? 'active' : ''; ?>"><?php echo e(t('nav_dashboard')); ?></a>
+      <?php endif; ?>
+    </nav>
+
+    <div class="header-actions">
+      <a href="<?php echo e(build_lang_url($nextLang)); ?>" class="lang-toggle"><?php echo e($nextLangLabel); ?></a>
+      <?php if ($headerUser): ?>
+        <a href="dashboard.php" class="btn btn-outline btn-sm user-chip">
+          <span class="chip-dot"></span>
+          <?php echo e(explode(' ', $headerUser['full_name'])[0]); ?> · <?php echo e(ucfirst($headerUser['role'])); ?>
+        </a>
+        <a href="logout.php" class="btn btn-danger btn-sm"><?php echo e(t('sign_out')); ?></a>
+      <?php else: ?>
+        <a href="login.php" class="btn btn-outline btn-sm"><?php echo e(t('sign_in')); ?></a>
+        <a href="register.php" class="btn btn-primary btn-sm"><?php echo e(t('register')); ?></a>
+      <?php endif; ?>
+      <button type="button" id="menuToggleBtn" class="menu-toggle" aria-label="Toggle menu" aria-expanded="false" onclick="var d=document.getElementById('mobileDrawer'); var o=d.classList.toggle('open'); this.classList.toggle('is-open', o); this.setAttribute('aria-expanded', o ? 'true' : 'false');">
+        <span class="hamburger-lines" aria-hidden="true">
+          <span class="hbar hbar-1"></span>
+          <span class="hbar hbar-2"></span>
+          <span class="hbar hbar-3"></span>
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <div id="mobileDrawer" class="mobile-drawer">
+    <a href="index.php"><?php echo e(t('nav_home')); ?></a>
+    <a href="marketplace.php"><?php echo e(t('nav_market')); ?></a>
+    <a href="compare.php"><?php echo e(t('nav_compare')); ?></a>
+    <a href="ai-price.php"><?php echo e(t('nav_ai')); ?></a>
+    <a href="farmers.php"><?php echo e(t('nav_farmers')); ?></a>
+    <?php if ($headerUser): ?>
+      <a href="dashboard.php"><?php echo e(t('nav_dashboard')); ?></a>
+      <a href="logout.php"><?php echo e(t('sign_out')); ?></a>
+    <?php else: ?>
+      <a href="login.php"><?php echo e(t('sign_in')); ?></a>
+      <a href="register.php"><?php echo e(t('register')); ?></a>
+    <?php endif; ?>
+  </div>
+</header>
+
+<?php if ($flash): ?>
+  <div class="container" style="margin-top:16px;">
+    <div class="alert alert-<?php echo e($flash['type']); ?>">
+      <?php echo e($flash['message']); ?>
+    </div>
+  </div>
+<?php endif; ?>
