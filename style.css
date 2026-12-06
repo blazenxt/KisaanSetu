@@ -1494,6 +1494,9 @@ th {
 }
 
 @media (max-width: 640px) {
+  .check-pill {
+    white-space: normal;
+  }
   .parchi-head {
     flex-wrap: wrap;
   }
