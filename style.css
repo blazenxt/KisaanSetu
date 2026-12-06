@@ -105,20 +105,22 @@ button, input, select, textarea {
   font-size: 0.72rem;
   color: var(--ink-600);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .nav-link {
-  padding: 8px 13px;
+  padding: 7px 10px;
   border-radius: 999px;
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   font-weight: 600;
   color: var(--ink-600);
+  white-space: nowrap;
   transition: 0.16s ease;
 }
 
@@ -355,6 +357,7 @@ button, input, select, textarea {
   padding: 6px 12px;
   font-size: 0.82rem;
   border-radius: 8px;
+  white-space: nowrap;
 }
 
 /* Hero */
@@ -1038,6 +1041,10 @@ th {
   grid-template-columns: 280px 1fr;
   gap: 24px;
   align-items: start;
+}
+
+.dash-shell .two-col {
+  grid-template-columns: 1fr;
 }
 
 .dash-rail {
