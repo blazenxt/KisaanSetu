@@ -1488,6 +1488,26 @@ th {
   .desk-grid, .scenario-grid, .parchi-rate-box {
     grid-template-columns: 1fr;
   }
+  .desk-grid > *, .scenario-grid > * {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .parchi-head {
+    flex-wrap: wrap;
+  }
+  .split-bar {
+    height: auto;
+    flex-wrap: wrap;
+  }
+  .split-seg {
+    white-space: normal;
+    padding: 6px 8px;
+    flex-grow: 1;
+    min-width: 45%;
+    font-size: 0.74rem;
+  }
 }
 
 /* AI Price Intelligence Pro Layout */
