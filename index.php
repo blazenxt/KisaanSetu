@@ -208,10 +208,10 @@ require __DIR__ . '/includes/header.php';
 
     <div class="video-showcase-grid">
       <div class="video-player-card">
-        <video id="ksExplainerVideo" class="ks-video-player" controls playsinline preload="metadata" crossorigin="anonymous" poster="assets/images/hero-farmer.jpg"
-          src="https://cdn.jsdelivr.net/gh/blazenxt/KisaanSetu@main/media/kisaansetu-<?php echo e($defaultVidLang); ?>.mp4">
-          <track id="ksSubtitleTrack" kind="subtitles" srclang="<?php echo e($defaultVidLang); ?>" label="<?php echo e($videoLangs[$defaultVidLang]); ?>"
-            src="https://cdn.jsdelivr.net/gh/blazenxt/KisaanSetu@main/media/subs/<?php echo e($defaultVidLang); ?>.vtt" default />
+        <video id="ksExplainerVideo" class="ks-video-player" controls playsinline preload="metadata" poster="assets/images/hero-farmer.jpg">
+          <source id="ksSrcPrimary" src="https://raw.githubusercontent.com/blazenxt/KisaanSetu/main/media/kisaansetu-<?php echo e($defaultVidLang); ?>.mp4" type="video/mp4" />
+          <source id="ksSrcFallback" src="https://cdn.jsdelivr.net/gh/blazenxt/KisaanSetu@76cebe037db8abb6a265dec6dbf537b3f8645404/media/kisaansetu-<?php echo e($defaultVidLang); ?>.mp4" type="video/mp4" />
+          <track id="ksSubtitleTrack" kind="subtitles" srclang="<?php echo e($defaultVidLang); ?>" label="<?php echo e($videoLangs[$defaultVidLang]); ?>" default />
           Your browser does not support HTML5 video playback.
         </video>
         <div class="video-source-bar">
@@ -239,22 +239,35 @@ require __DIR__ . '/includes/header.php';
 <script>
 (function () {
   var vid = document.getElementById('ksExplainerVideo');
+  var srcPrimary = document.getElementById('ksSrcPrimary');
+  var srcFallback = document.getElementById('ksSrcFallback');
+  var subTrack = document.getElementById('ksSubtitleTrack');
   var list = document.getElementById('ksChapterList');
   var langBar = document.getElementById('ksVideoLangBar');
   var langLbl = document.getElementById('ksActiveLangLbl');
   if (!vid || !list) return;
 
-  var baseCdn = 'https://cdn.jsdelivr.net/gh/blazenxt/KisaanSetu@main/media/';
   var baseRaw = 'https://raw.githubusercontent.com/blazenxt/KisaanSetu/main/media/';
+  var baseCdn = 'https://cdn.jsdelivr.net/gh/blazenxt/KisaanSetu@76cebe037db8abb6a265dec6dbf537b3f8645404/media/';
+  var activeBlobUrl = null;
 
-  // Fallback to GitHub Raw if jsDelivr is unavailable
-  vid.addEventListener('error', function () {
-    var curSrc = vid.getAttribute('src') || '';
-    if (curSrc.indexOf(baseCdn) === 0) {
-      vid.setAttribute('src', curSrc.replace(baseCdn, baseRaw));
-      vid.load();
-    }
-  });
+  function loadVtt(code, label) {
+    fetch(baseRaw + 'subs/' + code + '.vtt')
+      .then(function (r) { return r.text(); })
+      .then(function (txt) {
+        if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
+        activeBlobUrl = URL.createObjectURL(new Blob([txt], { type: 'text/vtt' }));
+        if (subTrack) {
+          subTrack.setAttribute('srclang', code);
+          subTrack.setAttribute('label', label || code);
+          subTrack.setAttribute('src', activeBlobUrl);
+        }
+        if (vid.textTracks && vid.textTracks[0]) vid.textTracks[0].mode = 'showing';
+      })
+      .catch(function () {});
+  }
+
+  loadVtt(<?php echo json_encode($defaultVidLang); ?>, <?php echo json_encode($videoLangs[$defaultVidLang]); ?>);
 
   if (langBar) {
     langBar.addEventListener('click', function (ev) {
@@ -268,14 +281,10 @@ require __DIR__ . '/includes/header.php';
       if (langLbl) langLbl.textContent = pill.textContent;
       var wasPlaying = !vid.paused;
       var savedTime = vid.currentTime || 0;
-      vid.setAttribute('src', baseCdn + 'kisaansetu-' + code + '.mp4');
-      var tr = document.getElementById('ksSubtitleTrack');
-      if (tr) {
-        tr.setAttribute('srclang', code);
-        tr.setAttribute('label', pill.textContent);
-        tr.setAttribute('src', baseCdn + 'subs/' + code + '.vtt');
-      }
+      if (srcPrimary) srcPrimary.setAttribute('src', baseRaw + 'kisaansetu-' + code + '.mp4');
+      if (srcFallback) srcFallback.setAttribute('src', baseCdn + 'kisaansetu-' + code + '.mp4');
       vid.load();
+      loadVtt(code, pill.textContent);
       vid.addEventListener('loadedmetadata', function onMeta() {
         vid.removeEventListener('loadedmetadata', onMeta);
         if (savedTime > 0 && savedTime < (vid.duration || 115)) vid.currentTime = savedTime;
