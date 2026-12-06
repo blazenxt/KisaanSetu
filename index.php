@@ -2,8 +2,21 @@
 require_once __DIR__ . '/includes/core.php';
 
 $pdo = get_db();
-$pageTitle = 'KisaanSetu — Direct Farm-to-Buyer Agricultural Marketplace';
+$pageTitle = 'KisaanSetu — Bihta Direct Farm-to-Buyer Agricultural Marketplace';
+$pageDescription = 'KisaanSetu is a Bihta, Bihar direct farm-to-buyer marketplace showcase featuring Mandi price benchmarks, cross-seller crop comparison, and transparent order tracking.';
+$pageKeywords = 'KisaanSetu, Bihta agriculture, Bihar mandi bhav, direct farm marketplace, Sharbati wheat Bihta, Kufri potato Bihta, MSP calculator';
 $activeNav = 'home';
+$jsonLd = [
+    '@context' => 'https://schema.org',
+    '@type' => 'WebSite',
+    'name' => 'KisaanSetu',
+    'url' => 'https://quicknum.blazenxt.in/',
+    'potentialAction' => [
+        '@type' => 'SearchAction',
+        'target' => 'https://quicknum.blazenxt.in/marketplace.php?q={search_term_string}',
+        'query-input' => 'required name=search_term_string',
+    ],
+];
 
 $farmersCount = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE role = 'farmer'")->fetchColumn();
 $productsCount = (int)$pdo->query("SELECT COUNT(*) FROM products WHERE status = 'active'")->fetchColumn();

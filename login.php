@@ -29,6 +29,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $pageTitle = 'Sign In — KisaanSetu';
+$pageDescription = 'Sign in to your KisaanSetu Farmer, Buyer, or Pilot Operations dashboard.';
+$pageRobots = 'noindex, nofollow';
 require __DIR__ . '/includes/header.php';
 ?>
 

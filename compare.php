@@ -2,7 +2,9 @@
 require_once __DIR__ . '/includes/core.php';
 
 $pdo = get_db();
-$pageTitle = 'Price Comparison — KisaanSetu';
+$pageTitle = 'Crop Price Comparison — Mandi & Retail Benchmarks | KisaanSetu';
+$pageDescription = 'Compare direct Bihta farmer crop prices side by side against Government MSP, Mandi averages, and urban retail rates.';
+$pageKeywords = 'crop price comparison, Bihta mandi comparison, direct farmer price vs retail, KisaanSetu';
 $activeNav = 'compare';
 
 $cropNames = $pdo->query("

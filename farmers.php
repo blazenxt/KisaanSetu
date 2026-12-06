@@ -2,7 +2,9 @@
 require_once __DIR__ . '/includes/core.php';
 
 $pdo = get_db();
-$pageTitle = 'Verified Farmers — KisaanSetu';
+$pageTitle = 'Bihta Farmers & Collectives Directory — KisaanSetu';
+$pageDescription = 'Explore pilot farmer and producer collective profiles in Amhara, Katesar, and Purushottampur, Bihta, Bihar.';
+$pageKeywords = 'Bihta farmers, Bihar FPO, direct farm growers Bihta, Sone valley organics, KisaanSetu';
 $activeNav = 'farmers';
 
 $region = trim((string)($_GET['region'] ?? ''));

@@ -2,8 +2,18 @@
 require_once __DIR__ . '/includes/core.php';
 
 $pdo = get_db();
-$pageTitle = 'Marketplace — KisaanSetu';
+$pageTitle = 'Bihta Farm Marketplace — Browse Fresh Crops | KisaanSetu';
+$pageDescription = 'Browse direct farm-gate crops from Bihta, Bihar including Sharbati wheat, Basmati paddy, yellow maize, mustard seeds, desi tomatoes, Kufri potatoes, onions, and pulses.';
+$pageKeywords = 'Bihta crop marketplace, buy farm produce Bihta, Bihar organic vegetables, direct grains Bihta, KisaanSetu';
 $activeNav = 'marketplace';
+$jsonLd = [
+    '@context' => 'https://schema.org',
+    '@type' => 'BreadcrumbList',
+    'itemListElement' => [
+        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => 'https://quicknum.blazenxt.in/'],
+        ['@type' => 'ListItem', 'position' => 2, 'name' => 'Marketplace', 'item' => 'https://quicknum.blazenxt.in/marketplace.php'],
+    ],
+];
 
 $q = trim((string)($_GET['q'] ?? ''));
 $category = trim((string)($_GET['category'] ?? ''));

@@ -2,7 +2,9 @@
 require_once __DIR__ . '/includes/core.php';
 
 $pdo = get_db();
-$pageTitle = 'Bihta Mandi Bhav & Price Calculator — KisaanSetu';
+$pageTitle = 'Bihta Mandi Bhav Desk & Fair Price Calculator — KisaanSetu';
+$pageDescription = 'Calculate fair farm-gate crop prices per kg and per quintal in Bihta, Bihar with MSP floor protection, middleman vs direct comparison, and rupee split insights.';
+$pageKeywords = 'Bihta mandi bhav, quintal price calculator, MSP floor calculator, Bihar crop rate, KisaanSetu';
 $activeNav = 'ai';
 
 $benchmarks = $pdo->query('SELECT * FROM market_benchmarks ORDER BY crop_name ASC')->fetchAll();

@@ -232,6 +232,7 @@ $prefillCrop = trim((string)($_GET['crop'] ?? ''));
 $prefillPrice = trim((string)($_GET['price'] ?? ''));
 
 $pageTitle = 'Dashboard — KisaanSetu';
+$pageRobots = 'noindex, nofollow';
 $activeNav = 'dashboard';
 require __DIR__ . '/includes/header.php';
 ?>

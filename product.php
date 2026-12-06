@@ -107,8 +107,32 @@ $otherOffers = $otherStmt->fetchAll();
 
 $user = current_user($pdo);
 $imgSrc = crop_image_src((string)$product['image_url'], (string)$product['category']);
-$pageTitle = $product['crop_name'] . ' — KisaanSetu';
+$pageTitle = $product['crop_name'] . ' (₹' . number_format((float)$product['price_per_kg'], 2) . '/kg) — KisaanSetu';
+$pageDescription = $product['crop_name'] . ' direct from ' . ($product['farm_name'] ?: $product['farmer_name']) . ' in ' . format_location((string)$product['region'], (string)($product['farmer_district'] ?? '')) . '. ' . $product['description'];
+$pageKeywords = $product['crop_name'] . ', ' . $product['category'] . ', Bihta direct farm produce, KisaanSetu';
+$pageImage = $imgSrc;
+$ogType = 'product';
+$canonicalUrl = 'https://quicknum.blazenxt.in/product.php?id=' . (int)$product['id'];
 $activeNav = 'marketplace';
+$jsonLd = [
+    '@context' => 'https://schema.org',
+    '@type' => 'Product',
+    'name' => $product['crop_name'],
+    'image' => ['https://quicknum.blazenxt.in/' . ltrim($imgSrc, '/')],
+    'description' => $product['description'],
+    'category' => $product['category'],
+    'offers' => [
+        '@type' => 'Offer',
+        'priceCurrency' => 'INR',
+        'price' => number_format((float)$product['price_per_kg'], 2, '.', ''),
+        'availability' => ((float)$product['quantity_kg'] > 0 && $product['status'] === 'active') ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+        'url' => $canonicalUrl,
+        'seller' => [
+            '@type' => 'Person',
+            'name' => $product['farmer_name'],
+        ],
+    ],
+];
 
 require __DIR__ . '/includes/header.php';
 ?>

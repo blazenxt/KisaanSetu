@@ -3,17 +3,42 @@ if (realpath((string)($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) {
     http_response_code(403);
     exit;
 }
-if (!isset($pageTitle)) {
-    $pageTitle = 'KisaanSetu — Direct Farm-to-Buyer Agricultural Marketplace';
-}
-if (!isset($activeNav)) {
-    $activeNav = '';
-}
+
 $lang = current_lang();
 $flash = consume_flash();
 $headerUser = isset($pdo) ? current_user($pdo) : null;
 $nextLang = $lang === 'en' ? 'hi' : 'en';
 $nextLangLabel = $lang === 'en' ? 'हिन्दी' : 'English';
+
+$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+$host = $_SERVER['HTTP_HOST'] ?? 'quicknum.blazenxt.in';
+$siteBase = $scheme . '://' . $host;
+
+if (!isset($pageTitle)) {
+    $pageTitle = 'KisaanSetu — Bihta Direct Farm-to-Buyer Agricultural Marketplace';
+}
+if (!isset($pageDescription)) {
+    $pageDescription = 'KisaanSetu connects Bihta, Bihar farmers directly with buyers using live Mandi price benchmarks, cross-seller comparison, and transparent order tracking.';
+}
+if (!isset($pageKeywords)) {
+    $pageKeywords = 'KisaanSetu, Bihta agriculture, Bihar mandi price, direct farmer marketplace, MSP calculator, farm produce Bihta, Sharbati wheat, Kufri potato, Desi tomato';
+}
+if (!isset($pageRobots)) {
+    $pageRobots = 'index, follow';
+}
+if (!isset($pageImage)) {
+    $pageImage = $siteBase . '/assets/images/hero-farmer.jpg';
+} elseif (strpos($pageImage, 'http') !== 0) {
+    $pageImage = $siteBase . '/' . ltrim($pageImage, '/');
+}
+if (!isset($canonicalUrl)) {
+    $script = basename($_SERVER['PHP_SELF'] ?? 'index.php');
+    $canonicalUrl = ($script === 'index.php') ? ($siteBase . '/') : ($siteBase . '/' . $script);
+}
+if (!isset($activeNav)) {
+    $activeNav = '';
+}
+$ogLocale = $lang === 'hi' ? 'hi_IN' : 'en_IN';
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo e($lang); ?>">
@@ -21,11 +46,39 @@ $nextLangLabel = $lang === 'en' ? 'हिन्दी' : 'English';
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title><?php echo e($pageTitle); ?></title>
+  <meta name="description" content="<?php echo e($pageDescription); ?>" />
+  <meta name="keywords" content="<?php echo e($pageKeywords); ?>" />
+  <meta name="author" content="KisaanSetu" />
+  <meta name="robots" content="<?php echo e($pageRobots); ?>" />
+  <meta name="theme-color" content="#143625" />
+  <link rel="canonical" href="<?php echo e($canonicalUrl); ?>" />
+  <link rel="manifest" href="manifest.webmanifest" />
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="<?php echo isset($ogType) ? e($ogType) : 'website'; ?>" />
+  <meta property="og:site_name" content="KisaanSetu" />
+  <meta property="og:locale" content="<?php echo e($ogLocale); ?>" />
+  <meta property="og:title" content="<?php echo e($pageTitle); ?>" />
+  <meta property="og:description" content="<?php echo e($pageDescription); ?>" />
+  <meta property="og:url" content="<?php echo e($canonicalUrl); ?>" />
+  <meta property="og:image" content="<?php echo e($pageImage); ?>" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="<?php echo e($pageTitle); ?>" />
+  <meta name="twitter:description" content="<?php echo e($pageDescription); ?>" />
+  <meta name="twitter:image" content="<?php echo e($pageImage); ?>" />
+
   <link rel="icon" type="image/svg+xml" href="assets/images/kisaansetu-logo.svg" />
+  <link rel="apple-touch-icon" href="assets/images/kisaansetu-logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css?v=8" />
+
+  <?php if (!empty($jsonLd)): ?>
+    <script type="application/ld+json"><?php echo json_encode($jsonLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?></script>
+  <?php endif; ?>
 </head>
 <body>
 

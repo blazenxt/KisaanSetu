@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard.php
+Disallow: /login.php
+Disallow: /register.php
+Disallow: /logout.php
+Disallow: /setup.php
+Disallow: /includes/
+Disallow: /data/
+
+Sitemap: https://quicknum.blazenxt.in/sitemap.xml

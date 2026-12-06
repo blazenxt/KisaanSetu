@@ -1,0 +1,16 @@
+{
+  "name": "KisaanSetu — Bihta Direct Farm-to-Buyer Marketplace",
+  "short_name": "KisaanSetu",
+  "description": "Direct farm-to-buyer agricultural marketplace initiative in Bihta, Bihar with Mandi price benchmarks and crop comparison.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbf9f4",
+  "theme_color": "#143625",
+  "icons": [
+    {
+      "src": "assets/images/kisaansetu-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
