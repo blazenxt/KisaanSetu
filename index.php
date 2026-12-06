@@ -45,6 +45,7 @@ require __DIR__ . '/includes/header.php';
       <div class="hero-cta">
         <a href="marketplace.php" class="btn btn-gold"><?php echo e(t('explore_market')); ?></a>
         <a href="ai-price.php" class="btn btn-outline"><?php echo e(t('open_ai')); ?></a>
+        <a href="#walkthrough" class="btn btn-banner-ghost">Watch Video Guide</a>
       </div>
       <div class="hero-stats">
         <div class="stat-box">
@@ -168,6 +169,70 @@ require __DIR__ . '/includes/header.php';
     </div>
   </div>
 </section>
+
+<section id="walkthrough" class="section video-guide-section">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="badge badge-gold" style="margin-bottom:8px;">Animated Cartoon Walkthrough · 92s</span>
+        <h2>How to Use KisaanSetu (Complete Video Guide)</h2>
+        <p>From setting fair rates on the Bihta Bhav Desk to comparing prices, placing direct farm-gate orders, and tracking tractor delivery.</p>
+      </div>
+      <a href="https://github.com/blazenxt/KisaanSetu/blob/main/media/kisaansetu-explainer.mp4" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Open on GitHub &rarr;</a>
+    </div>
+
+    <div class="video-showcase-grid">
+      <div class="video-player-card">
+        <video id="ksExplainerVideo" class="ks-video-player" controls playsinline preload="metadata" poster="assets/images/hero-farmer.jpg">
+          <source src="https://cdn.jsdelivr.net/gh/blazenxt/KisaanSetu@main/media/kisaansetu-explainer.mp4" type="video/mp4" />
+          <source src="https://raw.githubusercontent.com/blazenxt/KisaanSetu/main/media/kisaansetu-explainer.mp4" type="video/mp4" />
+          Your browser does not support HTML5 video playback.
+        </video>
+        <div class="video-source-bar">
+          <span>Streamed directly from GitHub repository <code>blazenxt/KisaanSetu</code></span>
+          <span>1280×720 HD · Multi-Voice + Subtitles</span>
+        </div>
+      </div>
+
+      <aside class="video-chapters-panel">
+        <h3>Jump to Any Step</h3>
+        <div class="video-chapter-list" id="ksChapterList">
+          <button type="button" class="video-chapter-btn active" data-sec="0"><span>0:00</span><strong>Bihta Story &amp; Middleman Problem</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="14.8"><span>0:15</span><strong>0% Commission Direct Bridge</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="23.9"><span>0:24</span><strong>Farmer Step 1: Bihta Bhav Desk</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="34.6"><span>0:35</span><strong>Farmer Step 2: Publish &amp; Edit Lots</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="45.1"><span>0:45</span><strong>Buyer Step 3: Marketplace &amp; Compare</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="56.1"><span>0:56</span><strong>Checkout &amp; 4-Stage Delivery Tracking</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="68.2"><span>1:08</span><strong>Super Dashboard, Parchi &amp; Admin KYC</strong></button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<script>
+(function () {
+  var vid = document.getElementById('ksExplainerVideo');
+  var list = document.getElementById('ksChapterList');
+  if (!vid || !list) return;
+  var btns = Array.prototype.slice.call(list.querySelectorAll('.video-chapter-btn'));
+  list.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.video-chapter-btn');
+    if (!b) return;
+    var sec = parseFloat(b.getAttribute('data-sec') || '0');
+    vid.currentTime = sec;
+    vid.play().catch(function () {});
+  });
+  vid.addEventListener('timeupdate', function () {
+    var cur = vid.currentTime || 0;
+    var activeBtn = btns[0];
+    btns.forEach(function (b) {
+      if (cur >= parseFloat(b.getAttribute('data-sec') || '0')) activeBtn = b;
+    });
+    btns.forEach(function (b) { b.classList.toggle('active', b === activeBtn); });
+  });
+})();
+</script>
 
 <section class="section">
   <div class="container two-col">
