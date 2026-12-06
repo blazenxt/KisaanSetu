@@ -174,23 +174,49 @@ require __DIR__ . '/includes/header.php';
   <div class="container">
     <div class="section-head">
       <div>
-        <span class="badge badge-gold" style="margin-bottom:8px;">Animated Cartoon Walkthrough · 92s</span>
+        <span class="badge badge-gold" style="margin-bottom:8px;">Animated Cartoon Walkthrough · 14 Languages</span>
         <h2>How to Use KisaanSetu (Complete Video Guide)</h2>
-        <p>From setting fair rates on the Bihta Bhav Desk to comparing prices, placing direct farm-gate orders, and tracking tractor delivery.</p>
+        <p>Watch in natural human voice across 14 Indian &amp; global languages — streamed directly from GitHub with live subtitles.</p>
       </div>
-      <a href="https://github.com/blazenxt/KisaanSetu/blob/main/media/kisaansetu-explainer.mp4" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Open on GitHub &rarr;</a>
+      <a id="ksGithubVideoLink" href="https://github.com/blazenxt/KisaanSetu/tree/main/media" target="_blank" rel="noopener" class="btn btn-outline btn-sm">All 14 Videos on GitHub &rarr;</a>
+    </div>
+
+    <?php
+      $defaultVidLang = current_lang() === 'hi' ? 'hi' : 'en';
+      $videoLangs = [
+        'hi' => 'हिन्दी (Hindi)',
+        'en' => 'English',
+        'bn' => 'বাংলা (Bengali)',
+        'mr' => 'मराठी (Marathi)',
+        'ta' => 'தமிழ் (Tamil)',
+        'te' => 'తెలుగు (Telugu)',
+        'gu' => 'ગુજરાતી (Gujarati)',
+        'es' => 'Español',
+        'fr' => 'Français',
+        'ar' => 'العربية',
+        'de' => 'Deutsch',
+        'pt' => 'Português',
+        'zh' => '中文',
+        'ja' => '日本語',
+      ];
+    ?>
+    <div class="video-lang-bar" id="ksVideoLangBar" role="group" aria-label="Choose Video Language">
+      <?php foreach ($videoLangs as $lCode => $lName): ?>
+        <button type="button" class="video-lang-pill <?php echo $defaultVidLang === $lCode ? 'active' : ''; ?>" data-lang="<?php echo e($lCode); ?>"><?php echo e($lName); ?></button>
+      <?php endforeach; ?>
     </div>
 
     <div class="video-showcase-grid">
       <div class="video-player-card">
-        <video id="ksExplainerVideo" class="ks-video-player" controls playsinline preload="metadata" poster="assets/images/hero-farmer.jpg">
-          <source src="https://cdn.jsdelivr.net/gh/blazenxt/KisaanSetu@main/media/kisaansetu-explainer.mp4" type="video/mp4" />
-          <source src="https://raw.githubusercontent.com/blazenxt/KisaanSetu/main/media/kisaansetu-explainer.mp4" type="video/mp4" />
+        <video id="ksExplainerVideo" class="ks-video-player" controls playsinline preload="metadata" crossorigin="anonymous" poster="assets/images/hero-farmer.jpg"
+          src="https://cdn.jsdelivr.net/gh/blazenxt/KisaanSetu@main/media/kisaansetu-<?php echo e($defaultVidLang); ?>.mp4">
+          <track id="ksSubtitleTrack" kind="subtitles" srclang="<?php echo e($defaultVidLang); ?>" label="<?php echo e($videoLangs[$defaultVidLang]); ?>"
+            src="https://cdn.jsdelivr.net/gh/blazenxt/KisaanSetu@main/media/subs/<?php echo e($defaultVidLang); ?>.vtt" default />
           Your browser does not support HTML5 video playback.
         </video>
         <div class="video-source-bar">
-          <span>Streamed directly from GitHub repository <code>blazenxt/KisaanSetu</code></span>
-          <span>1280×720 HD · Multi-Voice + Subtitles</span>
+          <span>Active Audio: <strong id="ksActiveLangLbl"><?php echo e($videoLangs[$defaultVidLang]); ?></strong> · Streamed from <code>blazenxt/KisaanSetu</code></span>
+          <span>1280×720 HD · Natural Multi-Voice + CC</span>
         </div>
       </div>
 
@@ -198,12 +224,12 @@ require __DIR__ . '/includes/header.php';
         <h3>Jump to Any Step</h3>
         <div class="video-chapter-list" id="ksChapterList">
           <button type="button" class="video-chapter-btn active" data-sec="0"><span>0:00</span><strong>Bihta Story &amp; Middleman Problem</strong></button>
-          <button type="button" class="video-chapter-btn" data-sec="14.8"><span>0:15</span><strong>0% Commission Direct Bridge</strong></button>
-          <button type="button" class="video-chapter-btn" data-sec="23.9"><span>0:24</span><strong>Farmer Step 1: Bihta Bhav Desk</strong></button>
-          <button type="button" class="video-chapter-btn" data-sec="34.6"><span>0:35</span><strong>Farmer Step 2: Publish &amp; Edit Lots</strong></button>
-          <button type="button" class="video-chapter-btn" data-sec="45.1"><span>0:45</span><strong>Buyer Step 3: Marketplace &amp; Compare</strong></button>
-          <button type="button" class="video-chapter-btn" data-sec="56.1"><span>0:56</span><strong>Checkout &amp; 4-Stage Delivery Tracking</strong></button>
-          <button type="button" class="video-chapter-btn" data-sec="68.2"><span>1:08</span><strong>Super Dashboard, Parchi &amp; Admin KYC</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="21.8"><span>0:22</span><strong>0% Commission Direct Bridge</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="33.7"><span>0:34</span><strong>Farmer Step 1: Bihta Bhav Desk</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="47.1"><span>0:47</span><strong>Farmer Step 2: Publish &amp; Edit Lots</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="61.5"><span>1:02</span><strong>Buyer Step 3: Marketplace &amp; Compare</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="75.8"><span>1:16</span><strong>Checkout &amp; 4-Stage Delivery Tracking</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="89.1"><span>1:29</span><strong>Super Dashboard, Parchi &amp; Admin KYC</strong></button>
         </div>
       </aside>
     </div>
@@ -214,13 +240,58 @@ require __DIR__ . '/includes/header.php';
 (function () {
   var vid = document.getElementById('ksExplainerVideo');
   var list = document.getElementById('ksChapterList');
+  var langBar = document.getElementById('ksVideoLangBar');
+  var langLbl = document.getElementById('ksActiveLangLbl');
   if (!vid || !list) return;
+
+  var baseCdn = 'https://cdn.jsdelivr.net/gh/blazenxt/KisaanSetu@main/media/';
+  var baseRaw = 'https://raw.githubusercontent.com/blazenxt/KisaanSetu/main/media/';
+
+  // Fallback to GitHub Raw if jsDelivr is unavailable
+  vid.addEventListener('error', function () {
+    var curSrc = vid.getAttribute('src') || '';
+    if (curSrc.indexOf(baseCdn) === 0) {
+      vid.setAttribute('src', curSrc.replace(baseCdn, baseRaw));
+      vid.load();
+    }
+  });
+
+  if (langBar) {
+    langBar.addEventListener('click', function (ev) {
+      var pill = ev.target.closest('.video-lang-pill');
+      if (!pill) return;
+      var code = pill.getAttribute('data-lang');
+      if (!code) return;
+      Array.prototype.slice.call(langBar.querySelectorAll('.video-lang-pill')).forEach(function (p) {
+        p.classList.toggle('active', p === pill);
+      });
+      if (langLbl) langLbl.textContent = pill.textContent;
+      var wasPlaying = !vid.paused;
+      var savedTime = vid.currentTime || 0;
+      vid.setAttribute('src', baseCdn + 'kisaansetu-' + code + '.mp4');
+      var tr = document.getElementById('ksSubtitleTrack');
+      if (tr) {
+        tr.setAttribute('srclang', code);
+        tr.setAttribute('label', pill.textContent);
+        tr.setAttribute('src', baseCdn + 'subs/' + code + '.vtt');
+      }
+      vid.load();
+      vid.addEventListener('loadedmetadata', function onMeta() {
+        vid.removeEventListener('loadedmetadata', onMeta);
+        if (savedTime > 0 && savedTime < (vid.duration || 115)) vid.currentTime = savedTime;
+        if (vid.textTracks && vid.textTracks[0]) vid.textTracks[0].mode = 'showing';
+        if (wasPlaying) vid.play().catch(function () {});
+      });
+    });
+  }
+
   var btns = Array.prototype.slice.call(list.querySelectorAll('.video-chapter-btn'));
   list.addEventListener('click', function (ev) {
     var b = ev.target.closest('.video-chapter-btn');
     if (!b) return;
     var sec = parseFloat(b.getAttribute('data-sec') || '0');
     vid.currentTime = sec;
+    if (vid.textTracks && vid.textTracks[0]) vid.textTracks[0].mode = 'showing';
     vid.play().catch(function () {});
   });
   vid.addEventListener('timeupdate', function () {

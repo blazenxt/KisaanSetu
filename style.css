@@ -2446,6 +2446,37 @@ tbody tr:hover {
   background: var(--cream-50);
 }
 
+.video-lang-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.video-lang-pill {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--white);
+  color: var(--emerald-900);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.video-lang-pill:hover {
+  background: var(--emerald-50);
+  border-color: var(--emerald-800);
+}
+
+.video-lang-pill.active {
+  background: var(--emerald-900);
+  border-color: var(--emerald-900);
+  color: var(--white);
+}
+
 .video-showcase-grid {
   display: grid;
   grid-template-columns: 1.55fr 1fr;
