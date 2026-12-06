@@ -1032,6 +1032,240 @@ th {
   color: rgba(255, 255, 255, 0.62);
 }
 
+/* Human-Crafted Workspace Dashboards (Buyer, Farmer, Admin) */
+.dash-shell {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.dash-rail {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
+  position: sticky;
+  top: 86px;
+}
+
+.dash-profile-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+
+.dash-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dash-nav-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink-600);
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.dash-nav-item:hover {
+  background: var(--emerald-50);
+  color: var(--emerald-900);
+}
+
+.dash-nav-item.active {
+  background: var(--emerald-900);
+  color: var(--white);
+}
+
+.dash-count {
+  font-size: 0.76rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.dash-nav-item.active .dash-count {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.dash-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.dash-kpi {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--emerald-800);
+  border-radius: 14px;
+  padding: 15px 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.dash-kpi.gold {
+  border-top-color: var(--gold-500);
+}
+
+.dash-kpi small {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-600);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.dash-kpi strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 1.45rem;
+  color: var(--emerald-900);
+}
+
+.dash-kpi span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  color: var(--ink-600);
+}
+
+.order-tickets {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.order-ticket {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.order-ticket-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+
+.order-ticket-body {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 16px;
+  align-items: center;
+}
+
+.order-crop-img {
+  width: 68px;
+  height: 68px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+
+.order-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+}
+
+.step-node {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-400);
+}
+
+.step-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #e9e6dc;
+  color: var(--ink-600);
+  display: grid;
+  place-items: center;
+  font-size: 0.68rem;
+  flex-shrink: 0;
+}
+
+.step-node.done {
+  color: var(--emerald-900);
+}
+
+.step-node.done .step-dot {
+  background: var(--emerald-800);
+  color: var(--white);
+}
+
+.lot-row-card {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.lot-row-card:last-child {
+  border-bottom: none;
+}
+
+.lot-thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 1024px) {
+  .dash-shell {
+    grid-template-columns: 1fr;
+  }
+  .dash-rail {
+    position: static;
+  }
+  .dash-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .order-ticket-body, .lot-row-card {
+    grid-template-columns: 1fr;
+    align-items: flex-start;
+  }
+  .order-stepper {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .dash-kpis {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Unique Bihta Mandi Bhav Desk & Parchi Receipt */
 .bhav-crop-strip {
   display: grid;
