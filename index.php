@@ -174,11 +174,11 @@ require __DIR__ . '/includes/header.php';
   <div class="container">
     <div class="section-head">
       <div>
-        <span class="badge badge-gold" style="margin-bottom:8px;">Animated Cartoon Walkthrough · 14 Languages</span>
+        <span class="badge badge-gold" style="margin-bottom:8px;">Animated Cartoon Walkthrough · 7 Indian Languages</span>
         <h2>How to Use KisaanSetu (Complete Video Guide)</h2>
-        <p>Watch in natural human voice across 14 Indian &amp; global languages — streamed directly from GitHub with live subtitles.</p>
+        <p>Watch in natural human voice synced beat-by-beat with subtitles across 7 Indian languages — streamed directly from GitHub.</p>
       </div>
-      <a id="ksGithubVideoLink" href="https://github.com/blazenxt/KisaanSetu/tree/main/media" target="_blank" rel="noopener" class="btn btn-outline btn-sm">All 14 Videos on GitHub &rarr;</a>
+      <a id="ksGithubVideoLink" href="https://github.com/blazenxt/KisaanSetu/tree/main/media" target="_blank" rel="noopener" class="btn btn-outline btn-sm">All 7 Videos on GitHub &rarr;</a>
     </div>
 
     <?php
@@ -191,13 +191,6 @@ require __DIR__ . '/includes/header.php';
         'ta' => 'தமிழ் (Tamil)',
         'te' => 'తెలుగు (Telugu)',
         'gu' => 'ગુજરાતી (Gujarati)',
-        'es' => 'Español',
-        'fr' => 'Français',
-        'ar' => 'العربية',
-        'de' => 'Deutsch',
-        'pt' => 'Português',
-        'zh' => '中文',
-        'ja' => '日本語',
       ];
     ?>
     <div class="video-lang-bar" id="ksVideoLangBar" role="group" aria-label="Choose Video Language">
@@ -210,7 +203,7 @@ require __DIR__ . '/includes/header.php';
       <div class="video-player-card">
         <video id="ksExplainerVideo" class="ks-video-player" controls playsinline preload="metadata" poster="assets/images/hero-farmer.jpg">
           <source id="ksSrcPrimary" src="https://raw.githubusercontent.com/blazenxt/KisaanSetu/main/media/kisaansetu-<?php echo e($defaultVidLang); ?>.mp4" type="video/mp4" />
-          <source id="ksSrcFallback" src="https://cdn.jsdelivr.net/gh/blazenxt/KisaanSetu@76cebe037db8abb6a265dec6dbf537b3f8645404/media/kisaansetu-<?php echo e($defaultVidLang); ?>.mp4" type="video/mp4" />
+          <source id="ksSrcFallback" src="https://cdn.jsdelivr.net/gh/blazenxt/KisaanSetu@main/media/kisaansetu-<?php echo e($defaultVidLang); ?>.mp4" type="video/mp4" />
           <track id="ksSubtitleTrack" kind="subtitles" srclang="<?php echo e($defaultVidLang); ?>" label="<?php echo e($videoLangs[$defaultVidLang]); ?>" default />
           Your browser does not support HTML5 video playback.
         </video>
@@ -224,12 +217,12 @@ require __DIR__ . '/includes/header.php';
         <h3>Jump to Any Step</h3>
         <div class="video-chapter-list" id="ksChapterList">
           <button type="button" class="video-chapter-btn active" data-sec="0"><span>0:00</span><strong>Bihta Story &amp; Middleman Problem</strong></button>
-          <button type="button" class="video-chapter-btn" data-sec="21.8"><span>0:22</span><strong>0% Commission Direct Bridge</strong></button>
-          <button type="button" class="video-chapter-btn" data-sec="33.7"><span>0:34</span><strong>Farmer Step 1: Bihta Bhav Desk</strong></button>
-          <button type="button" class="video-chapter-btn" data-sec="47.1"><span>0:47</span><strong>Farmer Step 2: Publish &amp; Edit Lots</strong></button>
-          <button type="button" class="video-chapter-btn" data-sec="61.5"><span>1:02</span><strong>Buyer Step 3: Marketplace &amp; Compare</strong></button>
-          <button type="button" class="video-chapter-btn" data-sec="75.8"><span>1:16</span><strong>Checkout &amp; 4-Stage Delivery Tracking</strong></button>
-          <button type="button" class="video-chapter-btn" data-sec="89.1"><span>1:29</span><strong>Super Dashboard, Parchi &amp; Admin KYC</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="20.19"><span>0:20</span><strong>0% Commission Direct Bridge</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="34.24"><span>0:34</span><strong>Farmer Step 1: Bihta Bhav Desk</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="49.83"><span>0:50</span><strong>Farmer Step 2: Publish &amp; Edit Lots</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="66.67"><span>1:07</span><strong>Buyer Step 3: Marketplace &amp; Compare</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="81.13"><span>1:21</span><strong>Checkout &amp; 4-Stage Delivery Tracking</strong></button>
+          <button type="button" class="video-chapter-btn" data-sec="95.62"><span>1:36</span><strong>Super Dashboard, Parchi &amp; Admin KYC</strong></button>
         </div>
       </aside>
     </div>
@@ -248,7 +241,7 @@ require __DIR__ . '/includes/header.php';
   if (!vid || !list) return;
 
   var baseRaw = 'https://raw.githubusercontent.com/blazenxt/KisaanSetu/main/media/';
-  var baseCdn = 'https://cdn.jsdelivr.net/gh/blazenxt/KisaanSetu@76cebe037db8abb6a265dec6dbf537b3f8645404/media/';
+  var baseCdn = 'https://cdn.jsdelivr.net/gh/blazenxt/KisaanSetu@main/media/';
   var activeBlobUrl = null;
 
   function loadVtt(code, label) {
